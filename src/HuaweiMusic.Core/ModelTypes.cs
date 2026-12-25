@@ -61,7 +61,12 @@ public sealed record AlbumEntry(string Id, string Title, string? CoverUrl, doubl
 
 public sealed record Playback(string Url, Quality? ActualQuality, string? ContentType, double? DurationSeconds);
 
-public sealed record MusicSession(string Token, string? SnsUserID, string? ExpireTime, MusicOAuth? Oauth);
+public sealed record MusicSession(
+    string Token,
+    string? SnsUserID,
+    string? ExpireTime,
+    MusicOAuth? Oauth,
+    string? DeviceId = null);
 
 public sealed record MusicOAuth(
     string RefreshToken,
@@ -128,6 +133,12 @@ public sealed record OperationColumn(
 public sealed record OperationPage(int PageType, IReadOnlyList<OperationColumn> Columns);
 
 public sealed record HistoryPage(IReadOnlyList<Track> Tracks);
+
+public sealed record DailyRecommendPage(
+    string Title,
+    string? Description,
+    string? CoverUrl,
+    IReadOnlyList<Track> Tracks);
 
 public sealed record AlbumDetail(AlbumSummary Album, IReadOnlyList<Track> Tracks, int NextStart, bool HasMore);
 

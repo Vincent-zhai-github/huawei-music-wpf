@@ -197,4 +197,36 @@ public class HuaweiApiTests
             "20260102030405",
             HuaweiApi.UtcTimestamp14(new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc)));
     }
+
+    [Fact]
+    public async Task Daily_Recommend_Parses_Header_Metadata_And_Tracks()
+    {
+        const string body = """
+            {"result":{"resultCode":"000000"},
+             "contentSimpleInfo":{
+               "contentID":"a001",
+               "contentName":"每日30首",
+               "description":"每日好歌精选",
+               "picture":{"bigImgURL":"https://x.dbankcdn.cn/daily.jpg"}},
+             "dailyRecInfos":[
+               {"contentID":"s1","contentName":"Song One","contentType":"1","artistName":"艺人甲",
+                "albumID":"al1","albumName":"专辑一","status":"1",
+                "picture":{"middleImgURL":"https://x.dbankcdn.cn/s1.jpg"}},
+               {"contentID":"s2","contentName":"Song Two","contentType":"1","artistName":"艺人乙","status":"0"}]}
+            """;
+        var transport = new Sequential(body);
+        var page = await HuaweiApi.DailyRecommendAsync(
+            new MusicSession("SESSION", "SELF", null, null, "dev-01"), fetch: transport.Fetch);
+        Assert.Equal(1, transport.Calls);
+        Assert.Equal("/music-recommend-service/v1/service/recommend/querydaily", transport.LastUrl!.AbsolutePath);
+        Assert.Equal("每日30首", page.Title);
+        Assert.Equal("每日好歌精选", page.Description);
+        Assert.Equal("https://x.dbankcdn.cn/daily.jpg", page.CoverUrl);
+        Assert.Equal(2, page.Tracks.Count);
+        Assert.Equal("s1", page.Tracks[0].Id);
+        Assert.True(page.Tracks[0].Available);
+        Assert.Equal("al1", page.Tracks[0].Album?.Id);
+        Assert.Equal("s2", page.Tracks[1].Id);
+        Assert.False(page.Tracks[1].Available);
+    }
 }

@@ -149,6 +149,14 @@ public static class HuaweiApi
         return new HistoryPage(tracks);
     }
 
+    public static async Task<DailyRecommendPage> DailyRecommendAsync(
+        MusicSession session, HttpFetch? fetch = null, CancellationToken cancellationToken = default)
+    {
+        var response = await new MusicClient(session, fetch)
+            .DailyRecommend(cancellationToken).ConfigureAwait(false);
+        return Library.DailyRecommendFrom(response);
+    }
+
     public static async Task<AlbumDetail> AlbumAsync(
         MusicSession session, string albumId, int start = 0, int limit = PageLimit,
         HttpFetch? fetch = null, CancellationToken cancellationToken = default)

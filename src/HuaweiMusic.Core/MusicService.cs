@@ -11,6 +11,8 @@ public sealed record PlaylistListResult(
 
 public sealed record PlaylistDetailResult(PlaylistDetail Detail, bool Cached, DateTimeOffset? CachedAt);
 
+public sealed record DailyRecommendResult(DailyRecommendPage Page, bool Cached, DateTimeOffset? CachedAt);
+
 public sealed record LyricsInput(
     string TrackId,
     string? Title = null,
@@ -219,6 +221,34 @@ public sealed class MusicService
         return SessionRequestAsync(
             "账号状态已更改，请重新读取历史。",
             session => HuaweiApi.HistoryAsync(session, _fetch));
+    }
+
+    public async Task<Result<DailyRecommendResult>> GetDailyRecommendAsync(bool refresh = false)
+    {
+        const string key = "daily-recommend";
+        if (!refresh && _memory.TryGet<DailyRecommendPage>(key) is { } hit)
+        {
+            var cachedAt = ToOffset(hit.SavedAtTicks);
+            if (cachedAt.ToLocalTime().Date == DateTime.Today)
+            {
+                return Result<DailyRecommendResult>.Success(new DailyRecommendResult(hit.Data, true, cachedAt));
+            }
+        }
+
+        var result = await SessionRequestAsync(
+            "账号状态已更改，请重新读取每日推荐。",
+            session => HuaweiApi.DailyRecommendAsync(session, _fetch)).ConfigureAwait(false);
+        if (result.Ok && result.Value != null)
+        {
+            if (result.Value.Tracks.Count > 0)
+            {
+                _memory.Set(key, result.Value);
+            }
+
+            return Result<DailyRecommendResult>.Success(new DailyRecommendResult(result.Value, false, null));
+        }
+
+        return Result<DailyRecommendResult>.Failure(result.Error!);
     }
 
     public Task<Result<AlbumDetail>> GetAlbumAsync(string albumId, int start, int limit)

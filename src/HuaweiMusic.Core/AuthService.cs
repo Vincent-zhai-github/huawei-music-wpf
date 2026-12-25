@@ -79,7 +79,8 @@ public sealed class AuthService(
                 stored.Music.ExpireTime,
                 stored.OAuth == null
                     ? null
-                    : new MusicOAuth(stored.OAuth.RefreshToken, stored.OAuth.AccessToken, stored.OAuth.AccessExpiresAt));
+                    : new MusicOAuth(stored.OAuth.RefreshToken, stored.OAuth.AccessToken, stored.OAuth.AccessExpiresAt),
+                stored.Music.DeviceId);
         _persistence = "secure";
     }
 
@@ -272,7 +273,8 @@ public sealed class AuthService(
     private async Task<MusicSession> RunLoginAsync(CancellationToken cancellationToken)
     {
         var session = await runLoginFlow(cancellationToken).ConfigureAwait(false);
-        var candidate = new MusicSession(session.Token, session.SnsUserID, session.ExpireTime, session.Oauth);
+        var candidate = new MusicSession(
+            session.Token, session.SnsUserID, session.ExpireTime, session.Oauth, session.DeviceId);
         await verifySession(candidate).ConfigureAwait(false);
         var previous = _session;
         _epoch.BeginTransition();
@@ -326,7 +328,8 @@ public sealed class AuthService(
                 refreshed.Token,
                 refreshed.SnsUserID ?? current.SnsUserID,
                 refreshed.ExpireTime,
-                refreshed.Oauth ?? current.Oauth);
+                refreshed.Oauth ?? current.Oauth,
+                refreshed.DeviceId ?? current.DeviceId);
             await verifySession(candidate).ConfigureAwait(false);
             _epoch.BeginTransition();
             try
@@ -385,7 +388,7 @@ public sealed class AuthService(
     {
         return new StoredMusicSession(
             1,
-            new StoredMusicCredential(candidate.Token, candidate.SnsUserID, candidate.ExpireTime),
+            new StoredMusicCredential(candidate.Token, candidate.SnsUserID, candidate.ExpireTime, candidate.DeviceId),
             candidate.Oauth == null
                 ? null
                 : new StoredOAuthCredential(

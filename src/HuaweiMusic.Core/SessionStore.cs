@@ -13,7 +13,8 @@ public sealed record StoredMusicSession(
 public sealed record StoredMusicCredential(
     [property: JsonPropertyName("token")] string Token,
     [property: JsonPropertyName("snsUserID")] string? SnsUserID = null,
-    [property: JsonPropertyName("expireTime")] string? ExpireTime = null);
+    [property: JsonPropertyName("expireTime")] string? ExpireTime = null,
+    [property: JsonPropertyName("deviceId")] string? DeviceId = null);
 
 public sealed record StoredOAuthCredential(
     [property: JsonPropertyName("refreshToken")] string RefreshToken,
@@ -115,6 +116,11 @@ public static class SessionStore
             && expire.ValueKind == JsonValueKind.String
             ? expire.GetString()
             : null;
+        string? deviceId = music.TryGetProperty("deviceId", out var dev)
+            && dev.ValueKind == JsonValueKind.String
+            && dev.GetString() is { Length: > 0 } deviceIdValue
+            ? deviceIdValue
+            : null;
         StoredOAuthCredential? oauth = null;
         if (root.TryGetProperty("oauth", out var oauthElement)
             && oauthElement.ValueKind == JsonValueKind.Object
@@ -140,6 +146,6 @@ public static class SessionStore
             oauth = new StoredOAuthCredential(refreshTokenValue, accessToken, accessExpiresAt);
         }
 
-        return new StoredMusicSession(1, new StoredMusicCredential(musicToken, snsUserID, expireTime), oauth);
+        return new StoredMusicSession(1, new StoredMusicCredential(musicToken, snsUserID, expireTime, deviceId), oauth);
     }
 }

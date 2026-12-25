@@ -6,6 +6,7 @@ namespace HuaweiMusic.Wpf;
 public enum AppViewKind
 {
     Hall,
+    DailyRecommend,
     Favorites,
     Playlists,
     Playlist,

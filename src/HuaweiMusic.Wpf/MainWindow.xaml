@@ -49,6 +49,12 @@
                                         <TextBlock Text="音乐厅"/>
                                     </StackPanel>
                                 </Button>
+                                <Button x:Name="NavDailyRecommend" Style="{StaticResource NavButtonStyle}" Click="OnNavDailyRecommendClick">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE787;" Style="{StaticResource NavIconStyle}" Margin="0,0,11,0"/>
+                                        <TextBlock Text="每日推荐"/>
+                                    </StackPanel>
+                                </Button>
                                 <TextBlock Text="音乐库" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource Ink3Brush}" Margin="10,18,0,10"/>
                                 <Button x:Name="NavFavorites" Style="{StaticResource NavButtonStyle}" Click="OnNavFavoritesClick">
                                     <StackPanel Orientation="Horizontal">
@@ -112,6 +118,7 @@
                         </Grid>
                         <Grid>
                             <local:HallPageControl x:Name="HallView" Visibility="Collapsed"/>
+                            <local:DailyRecommendPageControl x:Name="DailyRecommendView" Visibility="Collapsed"/>
                             <local:FavoritesPageControl x:Name="FavoritesView" Visibility="Collapsed"/>
                             <local:PlaylistsPageControl x:Name="PlaylistsView" Visibility="Collapsed"/>
                             <local:PlaylistDetailPageControl x:Name="PlaylistDetailView" Visibility="Collapsed"/>

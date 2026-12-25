@@ -329,7 +329,13 @@ public static class AuthProtocol
         return WithRefreshTokenFallback(data, refreshToken);
     }
 
-    public static IReadOnlyDictionary<string, string> MusicHeaders(string? token = null, DateTime? now = null)
+    public static string CreateDeviceId()
+    {
+        return RandomNumberGenerator.GetHexString(32, lowercase: true);
+    }
+
+    public static IReadOnlyDictionary<string, string> MusicHeaders(
+        string? token = null, DateTime? now = null, string? deviceId = null)
     {
         var created = (now?.ToUniversalTime() ?? DateTime.UtcNow)
             .ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
@@ -341,21 +347,33 @@ public static class AuthProtocol
 
         var authorization = $"Digest username=app-music-baseline, nonce={nonce}, created={created}"
             + (string.IsNullOrEmpty(token) ? "" : $", token={token}");
-        return new Dictionary<string, string>
+        var headers = new Dictionary<string, string>
         {
             ["Content-Type"] = "application/json",
             ["Authorization"] = authorization,
         };
+        if (!string.IsNullOrWhiteSpace(deviceId))
+        {
+            var cleaned = deviceId.Trim();
+            if (cleaned.Contains('\r') || cleaned.Contains('\n') || cleaned.Contains(';'))
+            {
+                throw new InvalidOperationException("设备标识格式无效");
+            }
+
+            headers["x-deviceid"] = $"{cleaned};type=3";
+        }
+
+        return headers;
     }
 
     public static async Task<JsonElement> ExchangeMusicSessionAsync(
-        string accessToken, HttpFetch? fetch = null, CancellationToken cancellationToken = default)
+        string accessToken, HttpFetch? fetch = null, CancellationToken cancellationToken = default, string? deviceId = null)
     {
         var body = JsonSerializer.Serialize(
             new Dictionary<string, string>(StringComparer.Ordinal) { ["accessToken"] = accessToken });
         var data = await PostAsync(
             $"{MusicEndpoint}/music-odpapp-service/v5/service/userinfo/loginex",
-            body, MusicHeaders(), "音乐会话兑换", fetch, cancellationToken);
+            body, MusicHeaders(deviceId: deviceId), "音乐会话兑换", fetch, cancellationToken);
         if (!HasNonEmptyString(data, "token"))
         {
             throw new InvalidOperationException("响应缺少音乐会话令牌");

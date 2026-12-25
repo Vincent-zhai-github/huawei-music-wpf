@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text.Json;
 
 namespace HuaweiMusic.Core;
@@ -519,6 +519,16 @@ public static class Library
     public static List<Track> HistoryFrom(in JsonElement response)
     {
         return TracksFrom(Nullish(response, "contentSimpleInfos"));
+    }
+
+    public static DailyRecommendPage DailyRecommendFrom(in JsonElement response)
+    {
+        var info = Nullish(response, "contentSimpleInfo");
+        var tracks = TracksFrom(Nullish(response, "dailyRecInfos", "songSimpleInfos"));
+        var title = Text(Nullish(info, "contentName", "name")) ?? "每日30首";
+        var description = Text(Nullish(info, "description", "subTitle"));
+        var cover = CoverFrom(info) ?? tracks.FirstOrDefault(track => !string.IsNullOrEmpty(track.CoverUrl))?.CoverUrl;
+        return new DailyRecommendPage(title, description, cover, tracks);
     }
 
     public static AlbumResult AlbumFrom(in JsonElement response)

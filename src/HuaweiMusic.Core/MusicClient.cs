@@ -134,6 +134,31 @@ public sealed class MusicClient
             cancellationToken: cancellationToken);
     }
 
+    public Task<JsonElement> DailyRecommend(CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(_session?.Token))
+        {
+            throw new InvalidOperationException("此操作需要音乐会话");
+        }
+
+        if (string.IsNullOrWhiteSpace(_session.DeviceId))
+        {
+            throw new InvalidOperationException("当前登录会话未绑定设备标识，请重新登录以同步个人每日 30 首。");
+        }
+
+        var extraHeaders = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["x-client-version"] = "12.11.30.300",
+        };
+        return SendAsync(
+            "/music-recommend-service/v1/service/recommend/querydaily",
+            new { rcmScenario = 1, scenario = 1, termType = 1 },
+            authenticated: true,
+            stage: "每日推荐",
+            extraHeaders: extraHeaders,
+            cancellationToken: cancellationToken);
+    }
+
     public Task<JsonElement> OperationPage(
         int pageType, bool hasRecommend = false, CancellationToken cancellationToken = default)
     {
@@ -339,6 +364,7 @@ public sealed class MusicClient
         bool authenticated = false,
         bool retry = true,
         string stage = "音乐只读请求",
+        IReadOnlyDictionary<string, string>? extraHeaders = null,
         CancellationToken cancellationToken = default)
     {
         if (authenticated && string.IsNullOrEmpty(_session?.Token))
@@ -364,7 +390,9 @@ public sealed class MusicClient
             try
             {
                 using var request = new HttpRequestMessage(get ? HttpMethod.Get : HttpMethod.Post, url);
-                var headers = AuthProtocol.MusicHeaders(authenticated ? _session!.Token : null);
+                var headers = AuthProtocol.MusicHeaders(
+                    authenticated ? _session!.Token : null,
+                    deviceId: authenticated ? _session!.DeviceId : null);
                 foreach (var (name, value) in headers)
                 {
                     if (name.Equals("Content-Type", StringComparison.OrdinalIgnoreCase))
@@ -378,6 +406,14 @@ public sealed class MusicClient
                     }
 
                     request.Headers.TryAddWithoutValidation(name, value);
+                }
+
+                if (extraHeaders != null)
+                {
+                    foreach (var (name, value) in extraHeaders)
+                    {
+                        request.Headers.TryAddWithoutValidation(name, value);
+                    }
                 }
 
                 if (!get)

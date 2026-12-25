@@ -357,6 +357,7 @@ public partial class MainWindow : Window
     private void AttachPages()
     {
         HallView.Attach(Ctx);
+        DailyRecommendView.Attach(Ctx);
         FavoritesView.Attach(Ctx);
         PlaylistsView.Attach(Ctx);
         PlaylistDetailView.Attach(Ctx);
@@ -1279,6 +1280,7 @@ public partial class MainWindow : Window
         var hint = view.Kind switch
         {
             AppViewKind.Hall => "编辑为你挑选的歌单、新歌与榜单",
+            AppViewKind.DailyRecommend => "根据你的听歌口味精选 30 首歌曲，每日更新",
             AppViewKind.Favorites => "收藏的全部歌曲，向下滚动自动加载",
             AppViewKind.Playlists => "自建、收藏与榜单",
             AppViewKind.Search => "按歌名或艺人查找",
@@ -1290,6 +1292,7 @@ public partial class MainWindow : Window
         var (eyebrow, title) = view.Kind switch
         {
             AppViewKind.Hall => ("Explore", "音乐厅"),
+            AppViewKind.DailyRecommend => ("Daily 30", "每日推荐"),
             AppViewKind.Favorites => ("Library", "我的收藏"),
             AppViewKind.Playlists => ("Collections", "我的歌单"),
             AppViewKind.Playlist => ("Collection", "歌单详情"),
@@ -1308,6 +1311,8 @@ public partial class MainWindow : Window
         EmptyPanel.Visibility = authenticated || view.Kind is AppViewKind.Settings or AppViewKind.Downloads
             ? Visibility.Collapsed : Visibility.Visible;
         HallView.Visibility = authenticated && view.Kind == AppViewKind.Hall
+            ? Visibility.Visible : Visibility.Collapsed;
+        DailyRecommendView.Visibility = authenticated && view.Kind == AppViewKind.DailyRecommend
             ? Visibility.Visible : Visibility.Collapsed;
         FavoritesView.Visibility = authenticated && view.Kind == AppViewKind.Favorites
             ? Visibility.Visible : Visibility.Collapsed;
@@ -1328,6 +1333,7 @@ public partial class MainWindow : Window
         SettingsView.Visibility = view.Kind == AppViewKind.Settings
             ? Visibility.Visible : Visibility.Collapsed;
         NavHall.Tag = view.Kind == AppViewKind.Hall ? "active" : null;
+        NavDailyRecommend.Tag = view.Kind == AppViewKind.DailyRecommend ? "active" : null;
         NavFavorites.Tag = view.Kind == AppViewKind.Favorites ? "active" : null;
         NavPlaylists.Tag = view.Kind is AppViewKind.Playlists or AppViewKind.Playlist ? "active" : null;
         NavSearch.Tag = view.Kind == AppViewKind.Search ? "active" : null;
@@ -1355,6 +1361,9 @@ public partial class MainWindow : Window
         {
             case AppViewKind.Hall:
                 HallView.Activate();
+                break;
+            case AppViewKind.DailyRecommend:
+                DailyRecommendView.Activate();
                 break;
             case AppViewKind.Favorites:
                 FavoritesView.Activate();
@@ -1402,6 +1411,7 @@ public partial class MainWindow : Window
         await Ctx.ClearPersonalStateAsync().ConfigureAwait(true);
         var authenticated = AppServices.Auth.CurrentSession != null;
         HallView.ResetAccount(authenticated);
+        DailyRecommendView.ResetAccount();
         FavoritesView.ResetAccount(authenticated);
         PlaylistsView.ResetAccount(false);
         SearchView.ResetAccount();
@@ -1491,6 +1501,11 @@ public partial class MainWindow : Window
     private void OnNavHallClick(object sender, RoutedEventArgs e)
     {
         Ctx.Navigate(new AppView(AppViewKind.Hall));
+    }
+
+    private void OnNavDailyRecommendClick(object sender, RoutedEventArgs e)
+    {
+        Ctx.Navigate(new AppView(AppViewKind.DailyRecommend));
     }
 
     private void OnNavFavoritesClick(object sender, RoutedEventArgs e)

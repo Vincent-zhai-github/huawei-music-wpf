@@ -54,13 +54,18 @@ public static class LoginService
         {
             try
             {
+                var deviceId = string.IsNullOrWhiteSpace(current.DeviceId)
+                    ? AuthProtocol.CreateDeviceId()
+                    : current.DeviceId;
                 var music = await AuthProtocol.ExchangeMusicSessionAsync(
-                    current.Oauth.AccessToken, cancellationToken: cancellationToken).ConfigureAwait(false);
+                    current.Oauth.AccessToken, cancellationToken: cancellationToken, deviceId: deviceId)
+                    .ConfigureAwait(false);
                 var session = new MusicSession(
                     RequiredString(music, "token"),
                     OptionalString(music, "snsUserID") ?? current.SnsUserID,
                     OptionalString(music, "expireTime"),
-                    current.Oauth);
+                    current.Oauth,
+                    deviceId);
                 AppLog.Write(
                     AppServices.DataDirectory,
                     $"[auth-refresh] loginex fast-path succeeded expireTime={session.ExpireTime ?? "none"}");
@@ -132,15 +137,17 @@ public static class LoginService
         var accessToken = RequiredString(tokens, "access_token");
         var refreshToken = OptionalString(tokens, "refresh_token") ?? fallbackRefreshToken;
         var accessExpiresAt = AuthProtocol.ComputeAccessExpiresAt(tokens);
+        var deviceId = AuthProtocol.CreateDeviceId();
         var music = await AuthProtocol.ExchangeMusicSessionAsync(
-            accessToken, cancellationToken: cancellationToken).ConfigureAwait(false);
+            accessToken, cancellationToken: cancellationToken, deviceId: deviceId).ConfigureAwait(false);
         return new MusicSession(
             RequiredString(music, "token"),
             OptionalString(music, "snsUserID"),
             OptionalString(music, "expireTime"),
             string.IsNullOrEmpty(refreshToken)
                 ? null
-                : new MusicOAuth(refreshToken, accessToken, accessExpiresAt));
+                : new MusicOAuth(refreshToken, accessToken, accessExpiresAt),
+            deviceId);
     }
 
     private static string RequiredString(in JsonElement element, string name)

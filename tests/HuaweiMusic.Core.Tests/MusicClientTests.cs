@@ -13,7 +13,9 @@ public class MusicClientTests
         HttpMethod Method,
         string? Body,
         string? Authorization,
-        string? ContentType);
+        string? ContentType,
+        string? DeviceId = null,
+        string? ClientVersion = null);
 
     private static HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK)
     {
@@ -48,8 +50,15 @@ public class MusicClientTests
             var authorization = request.Headers.TryGetValues("Authorization", out var values)
                 ? string.Join(",", values)
                 : null;
+            var deviceId = request.Headers.TryGetValues("x-deviceid", out var devValues)
+                ? string.Join(",", devValues)
+                : null;
+            var clientVersion = request.Headers.TryGetValues("x-client-version", out var verValues)
+                ? string.Join(",", verValues)
+                : null;
             var contentType = request.Content?.Headers.ContentType?.ToString();
-            captured.Add(new Captured(request.RequestUri!, request.Method, body, authorization, contentType));
+            captured.Add(new Captured(
+                request.RequestUri!, request.Method, body, authorization, contentType, deviceId, clientVersion));
             return Task.FromResult(responder?.Invoke(calls) ?? Success());
         };
         return (new MusicClient(session, fetch), captured, () => calls);
@@ -444,6 +453,32 @@ public class MusicClientTests
         {
             Directory.Delete(tempDir, true);
         }
+    }
+
+    [Fact]
+    public async Task Daily_Recommend_Requires_Session_And_Sends_Device_Header_And_Payload()
+    {
+        var anonymous = new MusicClient(null, (_, _) => Task.FromResult(Success()));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.DailyRecommend());
+        Assert.Contains("需要音乐会话", error.Message);
+
+        var unbound = new MusicClient(Session("SESSION", "SNS123"), (_, _) => Task.FromResult(Success()));
+        var unboundError = await Assert.ThrowsAsync<InvalidOperationException>(() => unbound.DailyRecommend());
+        Assert.Contains("设备标识", unboundError.Message);
+
+        var boundSession = new MusicSession("SESSION", "SNS123", null, null, "dev-abc123");
+        var (client, captured, _) = CaptureClient(boundSession);
+        await client.DailyRecommend();
+        var request = Assert.Single(captured);
+        Assert.Equal(HttpMethod.Post, request.Method);
+        Assert.Equal("/music-recommend-service/v1/service/recommend/querydaily", request.Url.AbsolutePath);
+        Assert.Matches("token=SESSION$", request.Authorization);
+        Assert.Equal("dev-abc123;type=3", request.DeviceId);
+        Assert.Equal("12.11.30.300", request.ClientVersion);
+        var body = JsonDocument.Parse(request.Body!).RootElement;
+        Assert.Equal(1, body.GetProperty("rcmScenario").GetInt32());
+        Assert.Equal(1, body.GetProperty("scenario").GetInt32());
+        Assert.Equal(1, body.GetProperty("termType").GetInt32());
     }
 
     private sealed class TrackingContent(string body, Action onDisposed)
