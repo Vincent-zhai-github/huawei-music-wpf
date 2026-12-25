@@ -68,37 +68,21 @@ try {
             $ErrorActionPreference = $prevPref
         }
 
-        $feedPath = Join-Path $releaseDir "releases.win.json"
-        if (Test-Path $feedPath) {
-            try {
-                $feed = Get-Content $feedPath -Raw -Encoding UTF8 | ConvertFrom-Json
-                $targetVer = [version]$Version
-                $kept = @()
-                $removedAny = $false
-                foreach ($asset in @($feed.Assets)) {
-                    $assetVer = [version]$asset.Version
-                    if ($assetVer -ge $targetVer) {
-                        $removedAny = $true
-                        $pkgFile = Join-Path $releaseDir $asset.FileName
-                        if (Test-Path $pkgFile) {
-                            Remove-Item -Force $pkgFile
-                        }
-                    } else {
-                        $kept += $asset
-                    }
+        $targetVer = [version]$Version
+        $prunedAny = $false
+        foreach ($pkg in @(Get-ChildItem -Path $releaseDir -Filter "*.nupkg" -ErrorAction SilentlyContinue)) {
+            if ($pkg.Name -match '-(\d+\.\d+\.\d+)(?:-[^-]+)?\.nupkg$') {
+                $pkgVer = [version]$Matches[1]
+                if ($pkgVer -ge $targetVer) {
+                    Write-Host "Removing existing package $($pkg.Name) (>= $Version) so v$Version can be repacked..."
+                    Remove-Item -Force $pkg.FullName
+                    $prunedAny = $true
                 }
-                if ($removedAny) {
-                    if ($kept.Count -eq 0) {
-                        Remove-Item -Force $feedPath -ErrorAction SilentlyContinue
-                        Remove-Item -Force (Join-Path $releaseDir "RELEASES") -ErrorAction SilentlyContinue
-                    } else {
-                        $feed.Assets = $kept
-                        $feed | ConvertTo-Json -Depth 10 | Set-Content -Path $feedPath -Encoding UTF8
-                    }
-                }
-            } catch {
-                Write-Warning "Failed to prune same-version assets from feed: $($_.Exception.Message)"
             }
+        }
+        if ($prunedAny) {
+            Remove-Item -Force (Join-Path $releaseDir "releases.win.json") -ErrorAction SilentlyContinue
+            Remove-Item -Force (Join-Path $releaseDir "RELEASES") -ErrorAction SilentlyContinue
         }
     }
 
