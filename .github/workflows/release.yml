@@ -65,7 +65,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $setup = "dist\华为音乐-${{ steps.ver.outputs.version }}-Setup-x64.exe"
+          $setup = "dist\HuaweiMusic-${{ steps.ver.outputs.version }}-Setup-x64.exe"
           if (Test-Path $setup) {
             gh release upload "v${{ steps.ver.outputs.version }}" $setup --clobber
           }
