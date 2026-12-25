@@ -1,0 +1,28 @@
+# User requested exclusion
+docs/
+
+# Build outputs & packages
+[Bb]in/
+[Oo]bj/
+artifacts/
+dist/
+TestResults/
+*.wixpdb
+*.msi
+*.nupkg
+
+# IDE & local tooling
+.vs/
+.vscode/
+.idea/
+.codeartsdoer/
+.security/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

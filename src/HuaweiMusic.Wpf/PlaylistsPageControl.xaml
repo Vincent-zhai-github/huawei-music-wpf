@@ -1,0 +1,36 @@
+<local:PageControl x:Class="HuaweiMusic.Wpf.PlaylistsPageControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:HuaweiMusic.Wpf">
+    <DockPanel Margin="4,0,8,8">
+        <StackPanel DockPanel.Dock="Top" x:Name="CreatePanel" Margin="0,0,0,10" Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="歌单名称" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="NameBox" Width="240" MaxLength="60" VerticalAlignment="Center"
+                         TextChanged="OnNameChanged"/>
+                <Button x:Name="ConfirmButton" Content="确认创建" Style="{StaticResource GhostButton}"
+                        Margin="8,0,0,0" Click="OnConfirmCreateClick"/>
+                <Button Content="取消" Style="{StaticResource GhostButton}" Margin="0" Click="OnCancelCreateClick"/>
+            </StackPanel>
+            <TextBlock x:Name="QueueHint" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0"/>
+        </StackPanel>
+        <Grid DockPanel.Dock="Top" Margin="0,4,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="HeadText" Text="歌单尚未读取" VerticalAlignment="Center"/>
+                <TextBlock x:Name="CachedHint" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"
+                           Margin="10,0,0,0" Visibility="Collapsed"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="CreateButton" Content="新建歌单" Style="{StaticResource GhostButton}"
+                        Click="OnCreateToggleClick"/>
+                <Button x:Name="RefreshButton" Content="刷新" Style="{StaticResource GhostButton}"
+                        Margin="0" Click="OnRefreshClick"/>
+            </StackPanel>
+        </Grid>
+        <local:PlaylistGridControl x:Name="Grid"/>
+    </DockPanel>
+</local:PageControl>

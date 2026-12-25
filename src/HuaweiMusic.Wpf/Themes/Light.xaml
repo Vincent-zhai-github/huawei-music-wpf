@@ -1,0 +1,96 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="AccentBrush" Color="#C8202E"/>
+    <SolidColorBrush x:Key="AccentLightBrush" Color="#E0364A"/>
+    <SolidColorBrush x:Key="AccentDeepBrush" Color="#A51724"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#17C8202E"/>
+    <SolidColorBrush x:Key="AccentLineBrush" Color="#47C8202E"/>
+    <SolidColorBrush x:Key="AccentShadowBrush" Color="#42C8202E"/>
+    <SolidColorBrush x:Key="Bg0Brush" Color="#F1F0ED"/>
+    <SolidColorBrush x:Key="InkBrush" Color="#16181C"/>
+    <SolidColorBrush x:Key="Ink2Brush" Color="#5C6169"/>
+    <SolidColorBrush x:Key="Ink3Brush" Color="#91969E"/>
+    <SolidColorBrush x:Key="Ink4Brush" Color="#B6BAC1"/>
+    <SolidColorBrush x:Key="LineBrush" Color="#16000000"/>
+    <SolidColorBrush x:Key="LineStrongBrush" Color="#24000000"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#0B000000"/>
+    <SolidColorBrush x:Key="Hover2Brush" Color="#12000000"/>
+    <SolidColorBrush x:Key="PanelSolidBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="LibraryBrush" Color="#9EFFFFFF"/>
+    <SolidColorBrush x:Key="SidePanelBrush" Color="#F7FCFCFA"/>
+    <SolidColorBrush x:Key="DockBrush" Color="#D1FFFFFF"/>
+    <SolidColorBrush x:Key="QualityMenuBrush" Color="#F5FFFFFF"/>
+    <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="SidebarBrush" Color="#A8FFFFFF"/>
+    <SolidColorBrush x:Key="SidebarBorderBrush" Color="#99FFFFFF"/>
+
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#FF777777"/>
+    <SolidColorBrush x:Key="TextFaintBrush" Color="#FF888888"/>
+    <SolidColorBrush x:Key="TextSubtleBrush" Color="#FF999999"/>
+    <SolidColorBrush x:Key="TextDimBrush" Color="#FF666666"/>
+    <SolidColorBrush x:Key="PlaceholderBrush" Color="#0F888888"/>
+    <LinearGradientBrush x:Key="CoverPlaceholderBrush" StartPoint="0,0" EndPoint="0.6,1">
+        <GradientStop Color="#D9D7D2" Offset="0"/>
+        <GradientStop Color="#B9B6B0" Offset="1"/>
+    </LinearGradientBrush>
+
+    <RadialGradientBrush x:Key="GlowTopLeftBrush" Center="0.06,-0.1" GradientOrigin="0.06,-0.1" RadiusX="1.2" RadiusY="0.8">
+        <GradientStop Color="#1AC8202E" Offset="0"/>
+        <GradientStop Color="#00C8202E" Offset="0.46"/>
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="GlowTopRightBrush" Center="0.96,0.04" GradientOrigin="0.96,0.04" RadiusX="0.9" RadiusY="0.7">
+        <GradientStop Color="#1A5878BE" Offset="0"/>
+        <GradientStop Color="#005878BE" Offset="0.48"/>
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="GlowBottomBrush" Center="0.6,1.1" GradientOrigin="0.6,1.1" RadiusX="0.9" RadiusY="0.9">
+        <GradientStop Color="#24D7B478" Offset="0"/>
+        <GradientStop Color="#00D7B478" Offset="0.55"/>
+    </RadialGradientBrush>
+
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="SurfaceStrongBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="GlassBorderBrush" Color="#8CFFFFFF"/>
+    <SolidColorBrush x:Key="GlassBorderSoftBrush" Color="#E6FFFFFF"/>
+    <SolidColorBrush x:Key="FieldBrush" Color="#E6FFFFFF"/>
+    <SolidColorBrush x:Key="FieldFocusBrush" Color="#F2F6F5F2"/>
+    <SolidColorBrush x:Key="HeroBrush" Color="#F2FFFFFF"/>
+    <SolidColorBrush x:Key="SubtleFillBrush" Color="#0D000000"/>
+    <SolidColorBrush x:Key="SegmentActiveBrush" Color="#B8FFFFFF"/>
+    <SolidColorBrush x:Key="RowActiveBrush" Color="#1E888888"/>
+    <SolidColorBrush x:Key="RowSelectedBrush" Color="#14000000"/>
+    <SolidColorBrush x:Key="CoverPlaceholderFrom" Color="#D9D7D2"/>
+    <SolidColorBrush x:Key="CoverPlaceholderTo" Color="#B9B6B0"/>
+    <LinearGradientBrush x:Key="CoverScrimBrush" StartPoint="0,1" EndPoint="0,0">
+        <GradientStop Color="#57000000" Offset="0"/>
+        <GradientStop Color="#00000000" Offset="0.55"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="DangerBrush" Color="#C02929"/>
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#14C02929"/>
+    <SolidColorBrush x:Key="WarningBrush" Color="#B45309"/>
+    <SolidColorBrush x:Key="BackdropBrush" Color="#44000000"/>
+    <SolidColorBrush x:Key="GhostBrush" Color="#D9FFFFFF"/>
+    <SolidColorBrush x:Key="DangerButtonBrush" Color="#D9FFFFFF"/>
+    <SolidColorBrush x:Key="DangerLineBrush" Color="#38C8202E"/>
+    <SolidColorBrush x:Key="QualityChipBrush" Color="#B3FFFFFF"/>
+    <SolidColorBrush x:Key="ChevronBrush" Color="#61666D"/>
+    <SolidColorBrush x:Key="SwitchTrackBrush" Color="#2916181C"/>
+    <SolidColorBrush x:Key="SliderTrackBrush" Color="#2416181C"/>
+    <SolidColorBrush x:Key="LinkBrush" Color="#0A6EBD"/>
+    <SolidColorBrush x:Key="LyricsSurfaceBrush" Color="#FAFAFA"/>
+    <SolidColorBrush x:Key="LyricsEdgeBrush" Color="#22000000"/>
+    <SolidColorBrush x:Key="HoverTintBrush" Color="#14888888"/>
+    <SolidColorBrush x:Key="NavRailBrush" Color="#8CFFFFFF"/>
+    <SolidColorBrush x:Key="InsetFillBrush" Color="#0D16181C"/>
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#1F16181C"/>
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#3D16181C"/>
+    <SolidColorBrush x:Key="TextSelectionBrush" Color="#55C8202E"/>
+    <SolidColorBrush x:Key="CoverEdgeBrush" Color="#1A16181C"/>
+
+    <DropShadowEffect x:Key="PanelShadow" BlurRadius="30" ShadowDepth="6" Opacity="0.10" Color="#101216"/>
+    <DropShadowEffect x:Key="DockShadow" BlurRadius="36" ShadowDepth="8" Opacity="0.12" Color="#101216"/>
+    <DropShadowEffect x:Key="WindowShadow" BlurRadius="20" ShadowDepth="3" Opacity="0.22" Color="#101216"/>
+    <DropShadowEffect x:Key="PopShadow" BlurRadius="30" ShadowDepth="8" Opacity="0.16" Color="#101216"/>
+    <DropShadowEffect x:Key="AccentGlow" BlurRadius="12" ShadowDepth="4" Opacity="0.45" Color="#C8202E"/>
+    <DropShadowEffect x:Key="ThumbShadow" BlurRadius="4" ShadowDepth="1" Opacity="0.32" Color="#16181C"/>
+    <DropShadowEffect x:Key="CoverShadow" BlurRadius="14" ShadowDepth="4" Opacity="0.16" Color="#101216"/>
+</ResourceDictionary>

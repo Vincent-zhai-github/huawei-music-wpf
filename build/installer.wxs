@@ -1,0 +1,180 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+  <Package
+      Name="华为音乐"
+      Manufacturer="huawei-music-desktop project"
+      Version="0.1.12"
+      UpgradeCode="0B45969C-3C69-4598-9AD0-A1E24F1A71A9"
+      Scope="perMachine"
+      Compressed="yes"
+      Language="2052"
+      Codepage="936">
+
+    <MajorUpgrade DowngradeErrorMessage="已安装更高版本的华为音乐，无法继续安装。" />
+    <MediaTemplate EmbedCab="yes" />
+    <WixVariable Id="WixUICostingPopupOptOut" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <Property Id="REMEMBEREDINSTALLDIR">
+      <RegistrySearch Id="FindRememberedInstallDir" Root="HKLM" Key="SOFTWARE\HuaweiMusicDesktop\Installer" Name="InstallDir" Type="raw" />
+    </Property>
+    <Property Id="INSTALLDESKTOPSHORTCUT" Value="1" />
+    <Property Id="INSTALLSTARTMENUSHORTCUT" Value="1" />
+    <Icon Id="AppIcon" SourceFile="src\HuaweiMusic.Wpf\Assets\app.ico" />
+    <Binary Id="HMDialogBmp" SourceFile="build\assets\hm_dialog.bmp" />
+    <Binary Id="HMBannerBmp" SourceFile="build\assets\hm_banner.bmp" />
+    <Binary Id="PickFolderCA" SourceFile="build\PickFolderCA.dll" />
+    <CustomAction Id="PickFolder" BinaryRef="PickFolderCA" DllEntry="PickFolder" />
+    <CustomAction Id="DetectPreviousInstall" BinaryRef="PickFolderCA" DllEntry="DetectPreviousInstall" />
+    <CustomAction Id="SetInstallFolderFromSuggested" Property="INSTALLFOLDER" Value="[SUGGESTEDINSTALLDIR]" />
+    <UIRef Id="HuaweiMusicUI" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="HuaweiDir" Name="Huawei">
+        <Directory Id="INSTALLFOLDER" Name="Music" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="StartMenuDir" Name="华为音乐" />
+    </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="Main" Title="华为音乐" Level="1">
+      <ComponentGroupRef Id="AppComponents" />
+    </Feature>
+
+    <InstallExecuteSequence>
+      <Custom Action="DetectPreviousInstall" Before="CostFinalize" Condition="NOT Installed" />
+      <Custom Action="SetInstallFolderFromSuggested" After="DetectPreviousInstall" Condition="SUGGESTEDINSTALLDIR AND NOT INSTALLFOLDER" />
+    </InstallExecuteSequence>
+  </Package>
+
+  <Fragment>
+    <UI Id="HuaweiMusicUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Microsoft YaHei UI" Size="8" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Microsoft YaHei UI" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Microsoft YaHei UI" Size="9" Bold="yes" />
+
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+      <DialogRef Id="CancelDlg" />
+      <DialogRef Id="DiskCostDlg" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="ExitDialog" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="WelcomeDlg" />
+      <DialogRef Id="VerifyReadyDlg" />
+      <DialogRef Id="MaintenanceWelcomeDlg" />
+      <DialogRef Id="MaintenanceTypeDlg" />
+
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="DoAction" Value="DetectPreviousInstall" Order="1" Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Property="INSTALLFOLDER" Value="[SUGGESTEDINSTALLDIR]" Order="2" Condition="SUGGESTEDINSTALLDIR AND NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="3" Condition="SUGGESTEDINSTALLDIR AND NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="SetupDlg" Order="6" Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="6" Condition="Installed AND PATCH" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="SetupDlg" Order="1" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed AND NOT PATCH" />
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" Order="2" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" Order="2" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" Order="2" />
+
+      <Dialog Id="SetupDlg" Width="370" Height="270" Title="华为音乐 安装设置">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="HMBannerBmp" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="373" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="15" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}安装设置" />
+        <Control Id="Description" Type="Text" X="25" Y="58" Width="320" Height="20" Transparent="yes" NoPrefix="yes" Text="选择安装位置与附加选项：" />
+        <Control Id="FolderLabel" Type="Text" X="25" Y="86" Width="100" Height="15" Transparent="yes" NoPrefix="yes" Text="安装位置：" />
+        <Control Id="PathEdit" Type="PathEdit" X="25" Y="102" Width="240" Height="17" Property="WIXUI_INSTALLDIR" Indirect="yes" />
+        <Control Id="Browse" Type="PushButton" X="271" Y="102" Width="74" Height="17" Text="浏览...">
+          <Publish Event="DoAction" Value="PickFolder" Order="1" />
+          <Publish Property="INSTALLFOLDER" Value="[PICKEDFOLDER]" Order="2" Condition="PICKEDFOLDER" />
+          <Publish Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="3" Condition="PICKEDFOLDER" />
+        </Control>
+        <Control Id="DesktopCheckbox" Type="CheckBox" X="25" Y="140" Width="300" Height="17" TabSkip="no" Property="INSTALLDESKTOPSHORTCUT" CheckBoxValue="1" Text="创建桌面快捷方式（D）" />
+        <Control Id="StartMenuCheckbox" Type="CheckBox" X="25" Y="165" Width="300" Height="17" TabSkip="no" Property="INSTALLSTARTMENUSHORTCUT" CheckBoxValue="1" Text="创建开始菜单快捷方式（S）" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="373" Height="0" />
+        <Control Id="Back" Type="PushButton" X="156" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="WelcomeDlg" />
+        </Control>
+        <Control Id="Next" Type="PushButton" X="212" Y="243" Width="80" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="CheckTargetPath" Value="[WIXUI_INSTALLDIR]" Order="1" />
+          <Publish Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="2" />
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="3" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+    </UI>
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="AppComponents">
+      <Component Directory="INSTALLFOLDER">
+        <File Id="MainExe" Name="HuaweiMusic.Wpf.exe"
+              Source="src\HuaweiMusic.Wpf\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish\HuaweiMusic.Wpf.exe" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\Classes\AppUserModelId\HuaweiMusic.Desktop"
+                       Name="DisplayName" Value="华为音乐" Type="string" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\Classes\AppUserModelId\HuaweiMusic.Desktop"
+                       Name="IconUri" Value="[INSTALLFOLDER]HuaweiMusic.Wpf.exe" Type="string" />
+      </Component>
+      <Component Id="NativeLibsWpfGfx" Directory="INSTALLFOLDER">
+        <File Id="NativeWpfGfx" Name="wpfgfx_cor3.dll"
+              Source="src\HuaweiMusic.Wpf\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish\wpfgfx_cor3.dll" />
+      </Component>
+      <Component Id="NativeLibsPresentation" Directory="INSTALLFOLDER">
+        <File Id="NativePresentation" Name="PresentationNative_cor3.dll"
+              Source="src\HuaweiMusic.Wpf\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish\PresentationNative_cor3.dll" />
+      </Component>
+      <Component Id="NativeLibsPenImc" Directory="INSTALLFOLDER">
+        <File Id="NativePenImc" Name="PenImc_cor3.dll"
+              Source="src\HuaweiMusic.Wpf\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish\PenImc_cor3.dll" />
+      </Component>
+      <Component Id="NativeLibsD3DCompiler" Directory="INSTALLFOLDER">
+        <File Id="NativeD3DCompiler" Name="D3DCompiler_47_cor3.dll"
+              Source="src\HuaweiMusic.Wpf\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish\D3DCompiler_47_cor3.dll" />
+      </Component>
+      <Component Id="NativeLibsVcruntime" Directory="INSTALLFOLDER">
+        <File Id="NativeVcruntime" Name="vcruntime140_cor3.dll"
+              Source="src\HuaweiMusic.Wpf\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish\vcruntime140_cor3.dll" />
+      </Component>
+      <Component Id="NativeLibsWebView2Loader" Directory="INSTALLFOLDER">
+        <File Id="NativeWebView2Loader" Name="WebView2Loader.dll"
+              Source="src\HuaweiMusic.Wpf\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish\WebView2Loader.dll" />
+      </Component>
+      <Component Id="RememberedInstallDir" Directory="INSTALLFOLDER" Permanent="yes">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\HuaweiMusicDesktop\Installer" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" KeyPath="yes" />
+      </Component>
+      <Component Directory="StartMenuDir" Condition="INSTALLSTARTMENUSHORTCUT">
+        <Shortcut Id="AppShortcut" Name="华为音乐" Description="华为音乐第三方桌面客户端（非官方）"
+                  Target="[INSTALLFOLDER]HuaweiMusic.Wpf.exe" WorkingDirectory="INSTALLFOLDER">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="HuaweiMusic.Desktop" />
+        </Shortcut>
+        <RemoveFolder Id="RemoveStartMenuDir" On="uninstall" />
+        <RegistryValue Root="HKLM" Key="Software\HuaweiMusic\Installer" Name="StartMenuShortcut"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Directory="DesktopFolder" Condition="INSTALLDESKTOPSHORTCUT">
+        <Shortcut Id="DesktopShortcut" Name="华为音乐" Description="华为音乐第三方桌面客户端（非官方）"
+                  Target="[INSTALLFOLDER]HuaweiMusic.Wpf.exe" WorkingDirectory="INSTALLFOLDER">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="HuaweiMusic.Desktop" />
+        </Shortcut>
+        <RegistryValue Root="HKLM" Key="Software\HuaweiMusic\Installer" Name="DesktopShortcut"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+</Wix>

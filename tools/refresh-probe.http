@@ -1,0 +1,18 @@
+### 华为音乐 RT 刷新探针 — 与 2026-10-14 历史实验同形态（不传 client_secret）
+### 用法:
+###   1. python tools/extract_refresh_token.py 取得 refresh_token
+###   2. 把下方 PASTE_YOUR_REFRESH_TOKEN 替换为真实值（勿提交/勿外发）
+###   3. 执行本请求, 记录 HTTP 状态码与 error / sub_error 字段
+### 历史基线: HTTP 400, error=1101, sub_error=20171 (2026-10-14)
+
+POST https://oauth-login.cloud.huawei.com/oauth2/v3/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=refresh_token&client_id=101444301&refresh_token=PASTE_YOUR_REFRESH_TOKEN
+
+### 对照变体: 额外带 access_type=offline（授权请求曾带该参数, 刷新侧对照用; 可选执行）
+
+POST https://oauth-login.cloud.huawei.com/oauth2/v3/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=refresh_token&client_id=101444301&refresh_token=PASTE_YOUR_REFRESH_TOKEN&access_type=offline

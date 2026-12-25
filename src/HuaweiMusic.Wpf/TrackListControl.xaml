@@ -1,0 +1,153 @@
+<UserControl x:Class="HuaweiMusic.Wpf.TrackListControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:HuaweiMusic.Wpf">
+    <UserControl.Resources>
+        <ContextMenu x:Key="TrackRowMenu" Opened="OnTrackMenuOpened">
+            <MenuItem Header="立即播放" Click="OnMenuPlayClick"/>
+            <MenuItem Header="下一首播放" Click="OnMenuPlayNextClick"/>
+            <MenuItem Header="添加到播放队列" Click="OnMenuAddToQueueClick"/>
+            <Separator/>
+            <MenuItem x:Name="MenuDownload" Header="下载" Click="OnMenuDownloadClick"/>
+        </ContextMenu>
+    </UserControl.Resources>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" x:Name="LoadMorePanel" Margin="4,8,4,4" Visibility="Collapsed">
+            <Button x:Name="LoadMoreButton" Style="{StaticResource GhostButton}" Click="OnLoadMoreClick"/>
+        </StackPanel>
+        <TextBlock x:Name="EmptyTextBlock" Style="{StaticResource EmptyText}" Visibility="Collapsed"/>
+        <ListView x:Name="List" Style="{StaticResource SlimListView}" SelectionMode="Extended" BorderThickness="0" Padding="0"
+                  Background="Transparent" Foreground="{DynamicResource InkBrush}"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                  VirtualizingPanel.IsVirtualizing="True"
+                  VirtualizingPanel.VirtualizationMode="Recycling"
+                  VirtualizingPanel.CacheLengthUnit="Page"
+                  VirtualizingPanel.CacheLength="1,1"
+                  VirtualizingPanel.ScrollUnit="Pixel"
+                  MouseDoubleClick="OnListDoubleClick">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="Margin" Value="0"/>
+                    <Setter Property="MinHeight" Value="0"/>
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListViewItem">
+                                <ContentPresenter/>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <Border x:Name="RowBorder" Padding="10,6,8,6" CornerRadius="4" Background="Transparent"
+                            ContextMenu="{StaticResource TrackRowMenu}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="34"/>
+                                <ColumnDefinition Width="26"/>
+                                <ColumnDefinition Width="40"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="200"/>
+                                <ColumnDefinition Width="46"/>
+                                <ColumnDefinition Width="30"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock x:Name="NumberText" Text="{Binding Number}" Foreground="{DynamicResource TextSubtleBrush}"
+                                           HorizontalAlignment="Center"/>
+                                <Button x:Name="PlayButton" Style="{StaticResource IconButton}" Visibility="Collapsed"
+                                        IsEnabled="{Binding IsPlayable}" ToolTip="{Binding PlayTooltip}"
+                                        Click="OnPlayClick">
+                                    <TextBlock Text="{Binding PlayGlyph}" FontFamily="{DynamicResource IconFont}"
+                                               FontSize="12"/>
+                                </Button>
+                            </Grid>
+                            <Button Grid.Column="1" Click="OnFavoriteClick">
+                                <Grid>
+                                    <TextBlock Text="&#xEB51;" FontFamily="{DynamicResource IconFont}" FontSize="13"
+                                               Visibility="{Binding Favorite, Converter={StaticResource InverseBoolToVisibility}}"/>
+                                    <TextBlock Text="&#xEB52;" FontFamily="{DynamicResource IconFont}" FontSize="13"
+                                               Foreground="{DynamicResource AccentBrush}"
+                                               Visibility="{Binding Favorite, Converter={StaticResource BoolToVisibility}}"/>
+                                </Grid>
+                                <Button.Style>
+                                    <Style BasedOn="{StaticResource IconButton}" TargetType="Button">
+                                        <Setter Property="ToolTip" Value="收藏"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Favorite}" Value="{x:Null}">
+                                                <Setter Property="ToolTip" Value="先核对服务端收藏状态，再切换"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Favorite}" Value="True">
+                                                <Setter Property="ToolTip" Value="取消收藏"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <local:CoverImage Grid.Column="2" Width="32" Height="32" SourceUrl="{Binding Track.CoverUrl}"
+                                              Margin="6,0,8,0"/>
+                            <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0">
+                                <TextBlock Text="{Binding Track.Title}" FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Track.Title}"/>
+                                <ItemsControl ItemsSource="{Binding ArtistItems}" IsTabStop="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Style="{StaticResource LinkText}" FontSize="11"
+                                                        Content="{Binding Name}" Click="OnArtistClick"
+                                                        Visibility="{Binding HasId, Converter={StaticResource BoolToVisibility}}"/>
+                                                <TextBlock FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Text="{Binding Name}"
+                                                           Visibility="{Binding HasId, Converter={StaticResource InverseBoolToVisibility}}"/>
+                                                <TextBlock FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Text=" / "
+                                                           Visibility="{Binding IsLast, Converter={StaticResource InverseBoolToVisibility}}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <Grid Grid.Column="4" VerticalAlignment="Center" Margin="0,0,8,0">
+                                <Button Style="{StaticResource LinkText}" Content="{Binding AlbumTitle}"
+                                        Click="OnAlbumClick" HorizontalContentAlignment="Left"
+                                        Visibility="{Binding HasAlbum, Converter={StaticResource BoolToVisibility}}"/>
+                                <TextBlock Text="{Binding AlbumTitle}" Foreground="{DynamicResource TextMutedBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           Visibility="{Binding HasAlbum, Converter={StaticResource InverseBoolToVisibility}}"/>
+                            </Grid>
+                            <TextBlock Grid.Column="5" Text="{Binding DurationText}" Foreground="{DynamicResource TextMutedBrush}"
+                                       VerticalAlignment="Center"/>
+                            <Button Grid.Column="6" Style="{StaticResource IconButton}" IsEnabled="{Binding IsPlayable}"
+                                    ToolTip="下一首播放" Click="OnPlayNextClick">
+                                <TextBlock Text="&#xE76C;" FontFamily="{DynamicResource IconFont}" FontSize="13"/>
+                            </Button>
+                        </Grid>
+                    </Border>
+                    <DataTemplate.Triggers>
+                        <Trigger SourceName="RowBorder" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="NumberText" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="PlayButton" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource SubtleFillBrush}"/>
+                        </Trigger>
+                        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListViewItem}}" Value="True">
+                            <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource RowSelectedBrush}"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                            <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource RowActiveBrush}"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsUnavailable}" Value="True">
+                            <Setter TargetName="RowBorder" Property="Opacity" Value="0.45"/>
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </DockPanel>
+</UserControl>

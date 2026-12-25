@@ -1,0 +1,141 @@
+[CmdletBinding()]
+param(
+    [string]$Version = "",
+    [string]$Runtime = "win-x64",
+    [string]$OutputDir = "dist\velopack",
+    [string]$RepoUrl = "https://github.com/Vincent-zhai-github/huawei-music-wpf",
+    [switch]$DownloadPrevious,
+    [switch]$UploadGitHub,
+    [switch]$PublishRelease,
+    [switch]$BuildCustomDirInstaller,
+    [string]$GitHubToken = $env:GITHUB_TOKEN
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+Push-Location $repoRoot
+try {
+    if ([string]::IsNullOrWhiteSpace($Version)) {
+        [xml]$props = Get-Content (Join-Path $repoRoot "Directory.Build.props") -Encoding UTF8
+        $Version = ($props.Project.PropertyGroup.Version | Select-Object -First 1).Trim()
+    }
+
+    if ([string]::IsNullOrWhiteSpace($Version)) {
+        throw "Could not determine version from Directory.Build.props or -Version."
+    }
+
+    $vpkCmd = Get-Command vpk -ErrorAction SilentlyContinue
+    if ($null -eq $vpkCmd) {
+        Write-Host "Installing Velopack CLI tool (vpk)..."
+        dotnet tool install -g vpk
+        if ($LASTEXITCODE -ne 0) {
+            throw "Failed to install vpk CLI tool."
+        }
+        $vpkCmd = Get-Command vpk -ErrorAction Stop
+    }
+
+    $publishDir = Join-Path $repoRoot "artifacts\publish-velopack-$Runtime"
+    $releaseDir = Join-Path $repoRoot $OutputDir
+    New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
+
+    if ($DownloadPrevious) {
+        Write-Host "Downloading previous releases from $RepoUrl for delta generation..."
+        $dlArgs = @("download", "github", "--repoUrl", $RepoUrl, "--outputDir", $releaseDir)
+        if (-not [string]::IsNullOrWhiteSpace($GitHubToken)) {
+            $dlArgs += @("--token", $GitHubToken)
+        }
+        & $vpkCmd.Source @dlArgs
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "Downloading previous release failed (normal on first release); continuing with full package only."
+        }
+    }
+
+    if (Test-Path $publishDir) {
+        Remove-Item -Recurse -Force $publishDir
+    }
+
+    Write-Host "Publishing HuaweiMusic.Wpf v$Version ($Runtime)..."
+    dotnet publish "src\HuaweiMusic.Wpf\HuaweiMusic.Wpf.csproj" `
+        -c Release `
+        -r $Runtime `
+        --self-contained true `
+        -p:Version=$Version `
+        -p:PublishSingleFile=false `
+        -p:DebugType=none `
+        -p:DebugSymbols=false `
+        -o $publishDir
+    if ($LASTEXITCODE -ne 0) {
+        throw "dotnet publish failed."
+    }
+
+    Write-Host "Packing Velopack release v$Version into $releaseDir..."
+    & $vpkCmd.Source pack `
+        --packId "HuaweiMusic" `
+        --packTitle "华为音乐" `
+        --packVersion $Version `
+        --packDir $publishDir `
+        --mainExe "HuaweiMusic.Wpf.exe" `
+        --icon "src\HuaweiMusic.Wpf\Assets\app.ico" `
+        --outputDir $releaseDir `
+        --channel "win"
+    if ($LASTEXITCODE -ne 0) {
+        throw "vpk pack failed."
+    }
+
+    if ($BuildCustomDirInstaller) {
+        $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+        if ($null -eq $iscc) {
+            $candidates = @(
+                "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+                "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+            )
+            foreach ($candidate in $candidates) {
+                if (Test-Path $candidate) {
+                    $iscc = Get-Command $candidate
+                    break
+                }
+            }
+        }
+
+        if ($null -eq $iscc) {
+            throw "Inno Setup (ISCC.exe) was not found. Install Inno Setup 6 or run without -BuildCustomDirInstaller."
+        }
+
+        Write-Host "Building custom-directory installer via Inno Setup..."
+        & $iscc.Source "/DAppVersion=$Version" "/DVelopackDir=$releaseDir" "build\installer-velopack.iss"
+        if ($LASTEXITCODE -ne 0) {
+            throw "ISCC build failed."
+        }
+    }
+
+    if ($UploadGitHub) {
+        if ([string]::IsNullOrWhiteSpace($GitHubToken)) {
+            throw "GitHubToken (or GITHUB_TOKEN env var) is required for -UploadGitHub."
+        }
+
+        Write-Host "Uploading Velopack release v$Version to $RepoUrl..."
+        $uploadArgs = @(
+            "upload", "github",
+            "--repoUrl", $RepoUrl,
+            "--token", $GitHubToken,
+            "--outputDir", $releaseDir,
+            "--releaseName", "华为音乐 v$Version",
+            "--tag", "v$Version"
+        )
+        if ($PublishRelease) {
+            $uploadArgs += "--publish"
+        }
+
+        & $vpkCmd.Source @uploadArgs
+        if ($LASTEXITCODE -ne 0) {
+            throw "vpk upload github failed."
+        }
+    }
+
+    Write-Host "Done! Velopack artifacts are in: $releaseDir"
+}
+finally {
+    Pop-Location
+}

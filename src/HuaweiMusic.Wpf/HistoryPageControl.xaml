@@ -1,0 +1,25 @@
+<local:PageControl x:Class="HuaweiMusic.Wpf.HistoryPageControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:HuaweiMusic.Wpf">
+    <DockPanel Margin="4,0,8,8">
+        <Grid DockPanel.Dock="Top" Margin="0,4,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal">
+                <Button x:Name="TabLocalButton" Content="本机最近播放" Style="{StaticResource GhostButton}"
+                        Margin="0,0,4,0" Click="OnTabLocalClick"/>
+                <Button x:Name="TabRemoteButton" Content="华为历史（只读）" Style="{StaticResource GhostButton}"
+                        Margin="0" Click="OnTabRemoteClick"/>
+            </StackPanel>
+            <TextBlock Grid.Column="1" x:Name="HintText" Text="仅记录本机播放，不会同步回华为。"
+                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+        </Grid>
+        <Grid>
+            <local:TrackListControl x:Name="RemoteList" Visibility="Collapsed"/>
+            <local:TrackListControl x:Name="LocalList"/>
+        </Grid>
+    </DockPanel>
+</local:PageControl>

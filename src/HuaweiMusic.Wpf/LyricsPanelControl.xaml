@@ -1,0 +1,112 @@
+<UserControl x:Class="HuaweiMusic.Wpf.LyricsPanelControl"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:local="clr-namespace:HuaweiMusic.Wpf">
+    <Grid x:Name="Root" Visibility="Collapsed">
+        <Rectangle x:Name="Backdrop" Fill="{DynamicResource BackdropBrush}" MouseLeftButtonDown="OnBackdropClick"/>
+        <Border Width="340" HorizontalAlignment="Right" Background="{DynamicResource LyricsSurfaceBrush}" BorderBrush="{DynamicResource LyricsEdgeBrush}"
+                BorderThickness="1,0,0,0">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="12,10,12,6">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="关闭"
+                            Click="OnCloseClick">
+                        <TextBlock Text="&#xE711;" FontFamily="{DynamicResource IconFont}" FontSize="13"/>
+                    </Button>
+                    <Button x:Name="OffsetForwardButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}"
+                            ToolTip="歌词延后 0.5 秒" Click="OnOffsetForwardClick">
+                        <TextBlock Text="+" FontSize="13"/>
+                    </Button>
+                    <TextBlock x:Name="OffsetText" DockPanel.Dock="Right" Text="+0.0s"
+                               FontFamily="{DynamicResource NumFontFamily}" FontSize="10"
+                               Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"
+                               MinWidth="34" TextAlignment="Center" Margin="2,0" ToolTip="歌词时间偏移"/>
+                    <Button x:Name="OffsetBackButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}"
+                            ToolTip="歌词提前 0.5 秒" Click="OnOffsetBackClick">
+                        <TextBlock Text="&#x2212;" FontSize="13"/>
+                    </Button>
+                    <TextBlock Text="歌词" FontWeight="Bold" VerticalAlignment="Center"/>
+                </DockPanel>
+                <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="12,6,12,10">
+                    <Button x:Name="FollowButton" DockPanel.Dock="Left" Style="{StaticResource GhostButton}"
+                            Visibility="Collapsed" Click="OnFollowClick">跟随播放</Button>
+                    <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}"
+                            Click="OnStageClick">沉浸歌词</Button>
+                    <Button x:Name="ImportButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}"
+                            Margin="0" Click="OnImportClick">导入本地歌词</Button>
+                    <Button x:Name="RemoveLocalButton" DockPanel.Dock="Right" Style="{StaticResource DangerButton}"
+                            Margin="0,0,8,0" Visibility="Collapsed" Click="OnRemoveLocalClick">移除本地</Button>
+                </DockPanel>
+                <TextBlock x:Name="SourceText" DockPanel.Dock="Top" Margin="12,0,12,4" FontSize="11"
+                           Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Visibility="Collapsed"/>
+                <TextBlock x:Name="EmptyText" Text="暂无歌词。可以换一首，或稍后重试。"
+                           Style="{StaticResource EmptyText}"/>
+                <ListBox x:Name="Lines" BorderThickness="0" Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionMode="Single"
+                         ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                         ScrollViewer.CanContentScroll="False" VirtualizingPanel.IsVirtualizing="False"
+                         SelectionChanged="OnLinesSelectionChanged"
+                         PreviewMouseWheel="OnLinesWheel" PreviewKeyDown="OnLinesKeyDown">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="bd" Background="Transparent" Padding="12,5">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource HoverTintBrush}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <Grid>
+                                    <TextBlock x:Name="PlainLine" Text="{Binding Text}" FontSize="13" TextWrapping="Wrap"
+                                               FontWeight="{Binding Weight}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Active}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <local:LyricLineText x:Name="KaraokeLine" Visibility="Collapsed" FontSize="13"
+                                                         TextWrapping="Wrap" FontWeight="{Binding Weight}"
+                                                         Foreground="{DynamicResource InkBrush}"
+                                                         Active="{Binding Active}"
+                                                         Segments="{Binding Segments}"
+                                                         ProgressMs="{Binding ProgressMs}"
+                                                         LineEndMs="{Binding EndMs}"
+                                                         SungBrush="{DynamicResource AccentBrush}"
+                                                         UnsungBrush="{DynamicResource TextMutedBrush}"
+                                                         IdleBrush="{DynamicResource InkBrush}"/>
+                                </Grid>
+                                <TextBlock Text="{Binding Translation}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                                           TextWrapping="Wrap" Visibility="{Binding TranslationVisibility}"/>
+                            </StackPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding HasSegments}" Value="True">
+                                    <Setter TargetName="PlainLine" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="KaraokeLine" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>
