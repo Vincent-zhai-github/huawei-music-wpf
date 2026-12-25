@@ -152,10 +152,6 @@ public partial class SettingsPageControl : UserControl
             RefreshAppearance(settings.Appearance);
             RefreshCacheButtons();
             AutoCheckUpdateCheck.IsChecked = settings.Update.AutoCheckOnStartup;
-            if (!CustomFeedBox.IsKeyboardFocusWithin)
-            {
-                CustomFeedBox.Text = settings.Update.CustomFeedUrl;
-            }
         }
         finally
         {
@@ -1402,25 +1398,6 @@ public partial class SettingsPageControl : UserControl
         _ = AppServices.Settings.UpdateAsync(s => s.Update.AutoCheckOnStartup == value
             ? s
             : s with { Update = s.Update with { AutoCheckOnStartup = value } });
-    }
-
-    private async void OnSaveCustomFeedClick(object sender, RoutedEventArgs e)
-    {
-        var raw = CustomFeedBox.Text ?? string.Empty;
-        if (!UpdateFeedPlanner.IsValidCustomFeedUrl(raw))
-        {
-            _ctx?.Notice("更新源格式无效，请填写 http(s):// 地址、本地目录路径，或留空使用默认 GitHub Releases。");
-            return;
-        }
-
-        var cleaned = UpdateFeedPlanner.CleanCustomFeedUrl(raw);
-        CustomFeedBox.Text = cleaned;
-        await AppServices.Settings.UpdateAsync(s => s.Update.CustomFeedUrl == cleaned
-            ? s
-            : s with { Update = s.Update with { CustomFeedUrl = cleaned } }).ConfigureAwait(true);
-        _ctx?.Notice(cleaned.Length == 0
-            ? "已恢复默认更新源（GitHub Releases）。"
-            : "已保存自定义更新源。");
     }
 
     private void OnQuitClick(object sender, RoutedEventArgs e)

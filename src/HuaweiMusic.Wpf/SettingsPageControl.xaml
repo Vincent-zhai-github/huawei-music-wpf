@@ -392,23 +392,8 @@
                                   Checked="OnAutoCheckUpdateChanged" Unchecked="OnAutoCheckUpdateChanged"/>
                         <Border Grid.ColumnSpan="2" VerticalAlignment="Bottom" Height="1" Background="{DynamicResource LineBrush}"/>
                     </Grid>
-                    <StackPanel Margin="2,13,2,13">
-                        <TextBlock Text="自定义更新源（可选）" FontSize="12"/>
-                        <TextBlock Text="留空默认从 GitHub Releases 检查更新；国内网络受限时可填写镜像站 URL 或本地测试目录，失败后自动回退 GitHub。"
-                                   FontSize="11" Foreground="{DynamicResource Ink3Brush}" TextWrapping="Wrap" Margin="0,3,0,8"/>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="CustomFeedBox" Grid.Column="0" Padding="10,6" Margin="0,0,8,0"/>
-                            <Button x:Name="SaveCustomFeedButton" Grid.Column="1" Content="保存" Style="{StaticResource GhostButton}"
-                                    Click="OnSaveCustomFeedClick"/>
-                        </Grid>
-                        <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,13,0,0"/>
-                    </StackPanel>
                     <TextBlock Text="本项目与华为无隶属或合作关系，未获官方授权，仅供学习研究。凭证由系统安全存储（Windows DPAPI）保存；系统安全存储不可用时退出后需重新登录。"
-                               Foreground="{DynamicResource TextDimBrush}" TextWrapping="Wrap" Margin="2,4,2,14"/>
+                               Foreground="{DynamicResource TextDimBrush}" TextWrapping="Wrap" Margin="2,12,2,14"/>
                     <Button x:Name="QuitButton" Content="退出程序" Style="{StaticResource DangerButton}"
                             HorizontalAlignment="Left" Click="OnQuitClick"/>
                 </StackPanel>

@@ -3,7 +3,7 @@
   <Package
       Name="华为音乐"
       Manufacturer="huawei-music-desktop project"
-      Version="0.1.12"
+      Version="0.1.13"
       UpgradeCode="0B45969C-3C69-4598-9AD0-A1E24F1A71A9"
       Scope="perMachine"
       Compressed="yes"

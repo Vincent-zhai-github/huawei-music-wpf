@@ -4,7 +4,7 @@
 ;   ISCC.exe /DAppVersion=0.1.12 /DVelopackDir=dist\velopack build\installer-velopack.iss
 
 #ifndef AppVersion
-  #define AppVersion "0.1.12"
+  #define AppVersion "0.1.13"
 #endif
 
 #ifndef VelopackDir
