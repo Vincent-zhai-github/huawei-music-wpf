@@ -67,6 +67,39 @@ try {
         } finally {
             $ErrorActionPreference = $prevPref
         }
+
+        $feedPath = Join-Path $releaseDir "releases.win.json"
+        if (Test-Path $feedPath) {
+            try {
+                $feed = Get-Content $feedPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                $targetVer = [version]$Version
+                $kept = @()
+                $removedAny = $false
+                foreach ($asset in @($feed.Assets)) {
+                    $assetVer = [version]$asset.Version
+                    if ($assetVer -ge $targetVer) {
+                        $removedAny = $true
+                        $pkgFile = Join-Path $releaseDir $asset.FileName
+                        if (Test-Path $pkgFile) {
+                            Remove-Item -Force $pkgFile
+                        }
+                    } else {
+                        $kept += $asset
+                    }
+                }
+                if ($removedAny) {
+                    if ($kept.Count -eq 0) {
+                        Remove-Item -Force $feedPath -ErrorAction SilentlyContinue
+                        Remove-Item -Force (Join-Path $releaseDir "RELEASES") -ErrorAction SilentlyContinue
+                    } else {
+                        $feed.Assets = $kept
+                        $feed | ConvertTo-Json -Depth 10 | Set-Content -Path $feedPath -Encoding UTF8
+                    }
+                }
+            } catch {
+                Write-Warning "Failed to prune same-version assets from feed: $($_.Exception.Message)"
+            }
+        }
     }
 
     if (Test-Path $publishDir) {
@@ -139,6 +172,7 @@ try {
             "--token", $GitHubToken,
             "--outputDir", $releaseDir,
             "--channel", "win",
+            "--merge",
             "--releaseName", "华为音乐 v$Version",
             "--tag", "v$Version"
         )
