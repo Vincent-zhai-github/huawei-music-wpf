@@ -19,7 +19,12 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ref = "${{ github.ref_name }}"
+          git clone --depth 1 --branch $ref "https://x-access-token:$env:GH_TOKEN@github.com/${{ github.repository }}.git" .
 
       - name: Setup .NET 8
         uses: actions/setup-dotnet@v4
