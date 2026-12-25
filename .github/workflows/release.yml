@@ -60,12 +60,15 @@ jobs:
             -UploadGitHub `
             -PublishRelease
 
-      - name: Attach custom-directory Setup installer to GitHub Release
+      - name: Attach custom-directory Setup installer and remove default Velopack Setup
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $setup = "dist\HuaweiMusic-${{ steps.ver.outputs.version }}-Setup-x64.exe"
+          $tag = "v${{ steps.ver.outputs.version }}"
+          $setup = "dist\HuaweiMusic-win-Setup-${{ steps.ver.outputs.version }}.exe"
           if (Test-Path $setup) {
-            gh release upload "v${{ steps.ver.outputs.version }}" $setup --clobber
+            gh release upload $tag $setup --clobber
           }
+          gh release delete-asset $tag "HuaweiMusic-win-Setup.exe" --yes 2>$null
+          exit 0
