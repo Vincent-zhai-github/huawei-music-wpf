@@ -113,6 +113,7 @@ try {
         --mainExe "HuaweiMusic.Wpf.exe" `
         --icon "src\HuaweiMusic.Wpf\Assets\app.ico" `
         --outputDir $releaseDir `
+        --runtime $Runtime `
         --channel "win"
     if ($LASTEXITCODE -ne 0) {
         throw "vpk pack failed."
@@ -149,6 +150,22 @@ try {
             throw "GitHubToken (or GITHUB_TOKEN env var) is required for -UploadGitHub."
         }
 
+        $ghCmd = Get-Command gh -ErrorAction SilentlyContinue
+        if ($null -ne $ghCmd) {
+            $prevPref = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            try {
+                $env:GH_TOKEN = $GitHubToken
+                & $ghCmd.Source release view "v$Version" 2>$null | Out-Null
+                if ($LASTEXITCODE -eq 0) {
+                    Write-Host "Removing existing GitHub release v$Version before re-uploading..."
+                    & $ghCmd.Source release delete "v$Version" --yes
+                }
+            } finally {
+                $ErrorActionPreference = $prevPref
+            }
+        }
+
         Write-Host "Uploading Velopack release v$Version to $RepoUrl..."
         $uploadArgs = @(
             "upload", "github",
@@ -156,7 +173,6 @@ try {
             "--token", $GitHubToken,
             "--outputDir", $releaseDir,
             "--channel", "win",
-            "--merge",
             "--releaseName", "华为音乐 v$Version",
             "--tag", "v$Version"
         )
