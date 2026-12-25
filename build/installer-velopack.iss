@@ -21,7 +21,7 @@ DefaultDirName={code:GetDefaultInstallDir}
 DisableProgramGroupPage=yes
 DirExistsWarning=no
 ArchitecturesInstallIn64BitMode=x64compatible
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
 UsePreviousAppDir=no
 CreateUninstallRegKey=no
 Uninstallable=no
@@ -68,6 +68,7 @@ ExitSetupMessage=安装尚未完成。如果现在退出，程序将不会被安
 
 [Registry]
 Root: HKCU; Subkey: "Software\HuaweiMusicDesktop\Installer"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "SOFTWARE\HuaweiMusicDesktop\Installer"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"; Flags: uninsdeletevalue
 
 [Files]
 Source: "{#VelopackDir}\HuaweiMusic-win-Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
@@ -76,70 +77,6 @@ Source: "{#VelopackDir}\HuaweiMusic-win-Setup.exe"; DestDir: "{tmp}"; Flags: del
 var
   InstallFailed: Boolean;
   InstallErrorCode: Integer;
-
-function IsProtectedSystemPath(const Dir: string): Boolean;
-var
-  LowerDir, Pf32, Pf64, WinDir: string;
-begin
-  LowerDir := Lowercase(AddBackslash(Dir));
-  Pf32 := Lowercase(AddBackslash(ExpandConstant('{commonpf32}')));
-  Pf64 := Lowercase(AddBackslash(ExpandConstant('{commonpf64}')));
-  WinDir := Lowercase(AddBackslash(ExpandConstant('{win}')));
-  Result := (Pos(Pf32, LowerDir) = 1) or (Pos(Pf64, LowerDir) = 1) or (Pos(WinDir, LowerDir) = 1);
-end;
-
-function CanCreateTempFileIn(const ExistingDir: string): Boolean;
-var
-  ProbeFile: string;
-begin
-  ProbeFile := AddBackslash(ExistingDir) + '.hm_write_probe.tmp';
-  Result := SaveStringToFile(ProbeFile, 'ok', False);
-  if Result then
-    DeleteFile(ProbeFile);
-end;
-
-function CanWriteInstallTarget(const Dir: string): Boolean;
-var
-  Target, ParentDir, CheckDir: string;
-begin
-  Target := RemoveBackslashUnlessRoot(Trim(Dir));
-  if Target = '' then
-  begin
-    Result := False;
-    Exit;
-  end;
-
-  if DirExists(Target) then
-  begin
-    if not CanCreateTempFileIn(Target) then
-    begin
-      Result := False;
-      Exit;
-    end;
-    ParentDir := ExtractFileDir(Target);
-    if (ParentDir <> '') and (ParentDir <> Target) and DirExists(ParentDir) then
-    begin
-      Result := CanCreateTempFileIn(ParentDir);
-      Exit;
-    end;
-    Result := True;
-    Exit;
-  end;
-
-  CheckDir := ExtractFileDir(Target);
-  while (CheckDir <> '') and (not DirExists(CheckDir)) do
-  begin
-    ParentDir := ExtractFileDir(CheckDir);
-    if ParentDir = CheckDir then
-      Break;
-    CheckDir := ParentDir;
-  end;
-
-  if (CheckDir <> '') and DirExists(CheckDir) then
-    Result := CanCreateTempFileIn(CheckDir)
-  else
-    Result := False;
-end;
 
 function TryReadRememberedDir(out Dir: string): Boolean;
 begin
@@ -169,7 +106,7 @@ function GetDefaultInstallDir(Param: string): string;
 var
   PrevDir: string;
 begin
-  if TryReadRememberedDir(PrevDir) and (not IsProtectedSystemPath(PrevDir)) and CanWriteInstallTarget(PrevDir) then
+  if TryReadRememberedDir(PrevDir) then
     Result := RemoveBackslashUnlessRoot(PrevDir)
   else
     Result := ExpandConstant('{localappdata}\HuaweiMusic');
@@ -182,46 +119,33 @@ begin
   InstallErrorCode := 0;
 end;
 
-function NextButtonClick(CurPageID: Integer): Boolean;
-begin
-  Result := True;
-  if CurPageID = wpSelectDir then
-  begin
-    if IsProtectedSystemPath(WizardDirValue) or (not CanWriteInstallTarget(WizardDirValue)) then
-    begin
-      MsgBox(
-        '当前账号对该目录没有完整写入权限（可能是系统保护目录，或该目录由旧版管理员安装包创建），无法完成安装或后续自动更新。' + #13#10 + #13#10 +
-        '建议：' + #13#10 +
-        '1. 如需安装到原目录，请先在 Windows「应用和功能」中卸载旧版华为音乐；' + #13#10 +
-        '2. 或直接改选其他有写入权限的目录（例如默认目录或 E:\HuaweiMusic）。',
-        mbError,
-        MB_OK
-      );
-      Result := False;
-    end;
-  end;
-end;
-
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  SetupExe, Params: string;
-  ResultCode: Integer;
+  SetupExe, Params, AppDir, IcaclsParams: string;
+  ResultCode, AclResult: Integer;
 begin
   if CurStep = ssPostInstall then
   begin
+    AppDir := ExpandConstant('{app}');
     SetupExe := ExpandConstant('{tmp}\HuaweiMusic-win-Setup.exe');
-    Params := '--silent --installto "' + ExpandConstant('{app}') + '"';
+    Params := '--silent --installto "' + AppDir + '"';
     if (not Exec(SetupExe, Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
     begin
       InstallFailed := True;
       InstallErrorCode := ResultCode;
       MsgBox(
         '华为音乐安装未成功（错误码：' + IntToStr(ResultCode) + '）。' + #13#10 +
-        '请先关闭正在运行的华为音乐，或换一个有写入权限的安装目录后重试。' + #13#10 +
+        '请先关闭正在运行的华为音乐后重试。' + #13#10 +
         '详细日志：%LocalAppData%\velopack\velopack.log',
         mbError,
         MB_OK
       );
+    end
+    else
+    begin
+      // Grant local Users group Modify rights on the installed folder so in-app Velopack auto-updates work without UAC.
+      IcaclsParams := '"' + AppDir + '" /grant "*S-1-5-32-545:(OI)(CI)M" /T /C /Q';
+      Exec(ExpandConstant('{sys}\icacls.exe'), IcaclsParams, '', SW_HIDE, ewWaitUntilTerminated, AclResult);
     end;
   end;
 end;
@@ -233,6 +157,6 @@ begin
     WizardForm.FinishedHeadingLabel.Caption := '华为音乐 安装失败';
     WizardForm.FinishedLabel.Caption :=
       '安装过程中出现错误（错误码：' + IntToStr(InstallErrorCode) + '），未能完成安装。' + #13#10 + #13#10 +
-      '请先卸载旧版或改选有写入权限的目录后重新运行安装程序。';
+      '请先关闭正在运行的华为音乐后重新运行安装程序。';
   end;
 end;
