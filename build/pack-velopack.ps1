@@ -107,7 +107,7 @@ try {
     Write-Host "Packing Velopack release v$Version into $releaseDir..."
     & $vpkPath pack `
         --packId "HuaweiMusic" `
-        --packTitle "华为音乐" `
+        --packTitle "HuaweiMusic" `
         --packVersion $Version `
         --packDir $publishDir `
         --mainExe "HuaweiMusic.Wpf.exe" `
