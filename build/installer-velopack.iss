@@ -20,6 +20,7 @@ AppPublisher=huawei-music-desktop project
 DefaultDirName={code:GetDefaultInstallDir}
 DisableProgramGroupPage=yes
 DirExistsWarning=no
+ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 UsePreviousAppDir=no
 CreateUninstallRegKey=no
@@ -91,7 +92,7 @@ function CanCreateTempFileIn(const ExistingDir: string): Boolean;
 var
   ProbeFile: string;
 begin
-  ProbeFile := AddBackslash(ExistingDir) + '.hm_write_probe_' + GetDateTimeString('yyyymmddhhnnss', '', '') + '.tmp';
+  ProbeFile := AddBackslash(ExistingDir) + '.hm_write_probe.tmp';
   Result := SaveStringToFile(ProbeFile, 'ok', False);
   if Result then
     DeleteFile(ProbeFile);
@@ -150,7 +151,7 @@ begin
     Result := True;
     Exit;
   end;
-  if RegQueryStringValue(HKLM64, 'SOFTWARE\HuaweiMusicDesktop\Installer', 'InstallDir', Dir) and (Trim(Dir) <> '') then
+  if IsWin64 and RegQueryStringValue(HKLM64, 'SOFTWARE\HuaweiMusicDesktop\Installer', 'InstallDir', Dir) and (Trim(Dir) <> '') then
   begin
     Dir := Trim(Dir);
     Result := True;
