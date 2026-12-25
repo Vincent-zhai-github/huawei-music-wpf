@@ -33,7 +33,32 @@ Compression=lzma2
 SolidCompression=yes
 
 [Languages]
-Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "zhcn"; MessagesFile: "compiler:Default.isl"
+
+[Messages]
+SetupWindowTitle=安装 - %1
+ButtonBack=< 上一步(&B)
+ButtonNext=下一步(&N) >
+ButtonInstall=安装(&I)
+ButtonFinish=完成(&F)
+ButtonCancel=取消
+ButtonBrowse=浏览(&R)...
+WelcomeLabel1=欢迎使用 [name] 安装向导
+WelcomeLabel2=这将在您的计算机上安装 [name/ver]。%n%n建议在继续之前关闭其他应用程序。
+WizardSelectDir=选择安装目录
+SelectDirDesc=您想将 [name] 安装到哪里？
+SelectDirLabel3=安装程序将把 [name] 安装到以下文件夹。
+SelectDirBrowseLabel=要继续，请点击“下一步”。如果要选择其他文件夹，请点击“浏览”。
+WizardReady=准备安装
+ReadyLabel1=安装程序已准备好在您的计算机上安装 [name]。
+ReadyLabel2a=点击“安装”继续，或点击“上一步”更改设置。
+WizardInstalling=正在安装
+InstallingLabel=正在安装 [name]，请稍候…
+FinishedHeadingLabel=[name] 安装完成
+FinishedLabelNoIcons=安装程序已完成 [name] 的安装。
+FinishedLabel=安装程序已完成 [name] 的安装。
+ExitSetupTitle=退出安装
+ExitSetupMessage=安装尚未完成。如果现在退出，程序将不会被安装。%n%n确定要退出安装吗？
 
 [Files]
 Source: "{#VelopackDir}\HuaweiMusic-win-Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall

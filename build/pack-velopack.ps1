@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$Version = "",
     [string]$Runtime = "win-x64",
@@ -26,14 +26,23 @@ try {
         throw "Could not determine version from Directory.Build.props or -Version."
     }
 
+    $vpkPath = $null
     $vpkCmd = Get-Command vpk -ErrorAction SilentlyContinue
-    if ($null -eq $vpkCmd) {
-        Write-Host "Installing Velopack CLI tool (vpk)..."
-        dotnet tool install -g vpk
-        if ($LASTEXITCODE -ne 0) {
-            throw "Failed to install vpk CLI tool."
+    if ($null -ne $vpkCmd) {
+        $vpkPath = $vpkCmd.Source
+    } else {
+        $globalTool = Join-Path $env:USERPROFILE ".dotnet\tools\vpk.exe"
+        if (-not (Test-Path $globalTool)) {
+            Write-Host "Installing Velopack CLI tool (vpk)..."
+            dotnet tool install -g vpk
+            if ($LASTEXITCODE -ne 0) {
+                throw "Failed to install vpk CLI tool."
+            }
         }
-        $vpkCmd = Get-Command vpk -ErrorAction Stop
+        $vpkPath = $globalTool
+    }
+    if (-not (Test-Path $vpkPath)) {
+        throw "vpk executable not found at $vpkPath"
     }
 
     $publishDir = Join-Path $repoRoot "artifacts\publish-velopack-$Runtime"
@@ -42,13 +51,21 @@ try {
 
     if ($DownloadPrevious) {
         Write-Host "Downloading previous releases from $RepoUrl for delta generation..."
-        $dlArgs = @("download", "github", "--repoUrl", $RepoUrl, "--outputDir", $releaseDir)
+        $dlArgs = @("download", "github", "--repoUrl", $RepoUrl, "--outputDir", $releaseDir, "--channel", "win")
         if (-not [string]::IsNullOrWhiteSpace($GitHubToken)) {
             $dlArgs += @("--token", $GitHubToken)
         }
-        & $vpkCmd.Source @dlArgs
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warning "Downloading previous release failed (normal on first release); continuing with full package only."
+        $prevPref = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        try {
+            & $vpkPath @dlArgs
+            if ($LASTEXITCODE -ne 0) {
+                Write-Warning "Downloading previous release returned exit code $LASTEXITCODE (normal on first release); continuing with full package only."
+            }
+        } catch {
+            Write-Warning "Downloading previous release failed (normal on first release): $($_.Exception.Message)"
+        } finally {
+            $ErrorActionPreference = $prevPref
         }
     }
 
@@ -71,7 +88,7 @@ try {
     }
 
     Write-Host "Packing Velopack release v$Version into $releaseDir..."
-    & $vpkCmd.Source pack `
+    & $vpkPath pack `
         --packId "HuaweiMusic" `
         --packTitle "华为音乐" `
         --packVersion $Version `
@@ -121,6 +138,7 @@ try {
             "--repoUrl", $RepoUrl,
             "--token", $GitHubToken,
             "--outputDir", $releaseDir,
+            "--channel", "win",
             "--releaseName", "华为音乐 v$Version",
             "--tag", "v$Version"
         )
@@ -128,7 +146,7 @@ try {
             $uploadArgs += "--publish"
         }
 
-        & $vpkCmd.Source @uploadArgs
+        & $vpkPath @uploadArgs
         if ($LASTEXITCODE -ne 0) {
             throw "vpk upload github failed."
         }
