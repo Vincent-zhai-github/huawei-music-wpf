@@ -91,7 +91,7 @@ function CanCreateTempFileIn(const ExistingDir: string): Boolean;
 var
   ProbeFile: string;
 begin
-  ProbeFile := AddBackslash(ExistingDir) + '.hm_write_probe_' + IntToStr(GetTickCount) + '.tmp';
+  ProbeFile := AddBackslash(ExistingDir) + '.hm_write_probe_' + GetDateTimeString('yyyymmddhhnnss', '', '') + '.tmp';
   Result := SaveStringToFile(ProbeFile, 'ok', False);
   if Result then
     DeleteFile(ProbeFile);
