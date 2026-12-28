@@ -64,7 +64,7 @@ public class AuthTests
         Assert.NotEqual(a.State, b.State);
         Assert.NotEqual(a.Verifier, b.Verifier);
         var query = QueryOf(a.AuthorizeUrl);
-        Assert.Equal("openid", query["scope"]);
+        Assert.Equal("openid+profile", query["scope"]);
         Assert.Equal("S256", query["code_challenge_method"]);
         Assert.Equal(AuthProtocol.ChallengeFor(a.Verifier), query["code_challenge"]);
         Assert.Equal("offline", query["access_type"]);
@@ -311,5 +311,45 @@ public class AuthTests
             JsonOf(new { error = 1101, sub_error = 20171 }, HttpStatusCode.BadRequest));
         await Assert.ThrowsAsync<ProviderException>(
             () => AuthProtocol.RefreshAccessTokenAsync("OLD", AuthProtocol.ResearchClient, null, fetch));
+    }
+
+    [Fact]
+    public async Task Fetch_User_Profile_Parses_Nickname_And_Avatar_Url()
+    {
+        HttpRequestMessage? sent = null;
+        HttpFetch fetch = (request, _) =>
+        {
+            sent = request;
+            return Task.FromResult(JsonOf(new
+            {
+                displayName = "音乐旅人",
+                headPictureURL = "https://upfile-drcn.platform.hicloud.com/FileServer/image/avatar.jpg",
+            }));
+        };
+        var profile = await AuthProtocol.FetchUserProfileAsync("test-at", fetch);
+        Assert.NotNull(profile);
+        Assert.Equal("音乐旅人", profile!.Nickname);
+        Assert.Equal("https://upfile-drcn.platform.hicloud.com/FileServer/image/avatar.jpg", profile.AvatarUrl);
+        Assert.Equal(AuthProtocol.UserInfoEndpoint, sent!.RequestUri!.ToString());
+        var form = await FormOf(sent);
+        Assert.Equal("test-at", form["access_token"]);
+        Assert.Equal("1", form["getNickName"]);
+    }
+
+    [Fact]
+    public void Id_Token_Profile_Fallback_Decodes_Display_Name_And_Picture()
+    {
+        var header = AuthProtocol.Base64UrlEncode(Encoding.UTF8.GetBytes("{\"alg\":\"RS256\"}"));
+        var payload = AuthProtocol.Base64UrlEncode(Encoding.UTF8.GetBytes(
+            "{\"display_name\":\"测试昵称\",\"picture\":\"https://example.com/a.png\"}"));
+        using var doc = JsonDocument.Parse(
+            JsonSerializer.Serialize(new { id_token = $"{header}.{payload}.sig" }));
+        var parsed = AuthProtocol.TryParseProfileFromIdToken(doc.RootElement);
+        Assert.NotNull(parsed);
+        Assert.Equal("测试昵称", parsed!.Nickname);
+        Assert.Equal("https://example.com/a.png", parsed.AvatarUrl);
+
+        var merged = AuthProtocol.MergeProfiles(new UserProfile("优先昵称", null), parsed);
+        Assert.Equal(new UserProfile("优先昵称", "https://example.com/a.png"), merged);
     }
 }

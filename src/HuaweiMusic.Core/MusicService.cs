@@ -223,9 +223,11 @@ public sealed class MusicService
             session => HuaweiApi.HistoryAsync(session, _fetch));
     }
 
-    public async Task<Result<DailyRecommendResult>> GetDailyRecommendAsync(bool refresh = false)
+    public async Task<Result<DailyRecommendResult>> GetDailyRecommendAsync(
+        bool refresh = false, string? clientVersion = null)
     {
-        const string key = "daily-recommend";
+        var version = MusicClient.NormalizeDailyRecommendVersion(clientVersion);
+        var key = $"daily-recommend:{version}";
         if (!refresh && _memory.TryGet<DailyRecommendPage>(key) is { } hit)
         {
             var cachedAt = ToOffset(hit.SavedAtTicks);
@@ -237,7 +239,7 @@ public sealed class MusicService
 
         var result = await SessionRequestAsync(
             "账号状态已更改，请重新读取每日推荐。",
-            session => HuaweiApi.DailyRecommendAsync(session, _fetch)).ConfigureAwait(false);
+            session => HuaweiApi.DailyRecommendAsync(session, version, _fetch)).ConfigureAwait(false);
         if (result.Ok && result.Value != null)
         {
             if (result.Value.Tracks.Count > 0)
@@ -249,6 +251,15 @@ public sealed class MusicService
         }
 
         return Result<DailyRecommendResult>.Failure(result.Error!);
+    }
+
+    public Task<Result<PrivateFmBatch>> GetPrivateFmAsync(
+        bool initial = true,
+        PrivateFmFeedback? feedback = null)
+    {
+        return SessionRequestAsync(
+            "账号状态已更改，请重新获取现在就听推荐。",
+            session => HuaweiApi.PrivateFmAsync(session, initial, feedback, _fetch));
     }
 
     public Task<Result<AlbumDetail>> GetAlbumAsync(string albumId, int start, int limit)

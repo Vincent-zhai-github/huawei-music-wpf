@@ -34,6 +34,12 @@ public enum ThemeMode
     System,
 }
 
+public enum LyricsAlignment
+{
+    Left,
+    Center,
+}
+
 public sealed record AppearanceSettings(
     AccentName Accent,
     double PanelOpacity,
@@ -112,7 +118,9 @@ public sealed record AppSettings(
     DownloadSettings Download,
     AudioOutputSettings AudioOutput,
     bool LaunchOnStartup,
-    UpdateSettings Update);
+    UpdateSettings Update,
+    string DailyRecommendClientVersion = MusicClient.DailyRecommendVersion12,
+    LyricsAlignment ListenNowLyricsAlignment = LyricsAlignment.Left);
 
 public static class SettingsStore
 {
@@ -256,6 +264,31 @@ public static class SettingsStore
             && updateElement.ValueKind == JsonValueKind.Object)
         {
             next = next with { Update = SanitizeUpdate(updateElement, next.Update) };
+        }
+
+        if (element.TryGetProperty("dailyRecommendClientVersion", out var dailyVersionElement)
+            && dailyVersionElement.ValueKind == JsonValueKind.String)
+        {
+            var raw = dailyVersionElement.GetString()?.Trim();
+            if (string.Equals(raw, MusicClient.DailyRecommendVersion12, StringComparison.Ordinal)
+                || string.Equals(raw, MusicClient.DailyRecommendVersion15, StringComparison.Ordinal))
+            {
+                next = next with { DailyRecommendClientVersion = raw! };
+            }
+        }
+
+        if (element.TryGetProperty("listenNowLyricsAlignment", out var alignElement)
+            && alignElement.ValueKind == JsonValueKind.String)
+        {
+            var align = alignElement.GetString()?.Trim().ToLowerInvariant();
+            if (align == "left")
+            {
+                next = next with { ListenNowLyricsAlignment = LyricsAlignment.Left };
+            }
+            else if (align == "center")
+            {
+                next = next with { ListenNowLyricsAlignment = LyricsAlignment.Center };
+            }
         }
 
         return next;

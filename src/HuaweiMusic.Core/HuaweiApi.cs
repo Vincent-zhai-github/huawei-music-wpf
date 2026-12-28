@@ -150,11 +150,24 @@ public static class HuaweiApi
     }
 
     public static async Task<DailyRecommendPage> DailyRecommendAsync(
-        MusicSession session, HttpFetch? fetch = null, CancellationToken cancellationToken = default)
+        MusicSession session, string? clientVersion = null, HttpFetch? fetch = null,
+        CancellationToken cancellationToken = default)
     {
         var response = await new MusicClient(session, fetch)
-            .DailyRecommend(cancellationToken).ConfigureAwait(false);
+            .DailyRecommend(clientVersion, cancellationToken).ConfigureAwait(false);
         return Library.DailyRecommendFrom(response);
+    }
+
+    public static async Task<PrivateFmBatch> PrivateFmAsync(
+        MusicSession session,
+        bool initial = true,
+        PrivateFmFeedback? feedback = null,
+        HttpFetch? fetch = null,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await new MusicClient(session, fetch)
+            .PrivateFm(initial, feedback, cancellationToken).ConfigureAwait(false);
+        return Library.PrivateFmFrom(response);
     }
 
     public static async Task<AlbumDetail> AlbumAsync(

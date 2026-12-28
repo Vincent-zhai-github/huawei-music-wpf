@@ -83,6 +83,7 @@ public partial class MainWindow : Window
         if (authenticated)
         {
             await Ctx.LoadLocalHistoryAsync().ConfigureAwait(true);
+            _ = HydrateAccountProfileAsync();
         }
         else
         {
@@ -91,7 +92,24 @@ public partial class MainWindow : Window
 
         FavoritesView.ResetAccount(authenticated);
         PlaylistsView.ResetAccount(false);
-        ApplyView(Ctx.View);
+        if (authenticated && AppServices.Playback.IsPrivateFm)
+        {
+            var restored = AppServices.Playback.Snapshot();
+            if (restored.Queue.Count > 0)
+            {
+                ListenNowView.RestoreFmSession(restored.Queue);
+                Ctx.Navigate(new AppView(AppViewKind.ListenNow));
+                AppServices.Playback.Toggle();
+            }
+            else
+            {
+                ApplyView(Ctx.View);
+            }
+        }
+        else
+        {
+            ApplyView(Ctx.View);
+        }
         _ = CheckUpdatesOnStartupAsync();
     }
 
@@ -233,6 +251,24 @@ public partial class MainWindow : Window
         };
         CreateTaskbarPlayer();
         AppServices.Settings.Changed += OnSettingsChanged;
+        AppServices.Auth.SessionChanged += OnAuthStateChanged;
+        AppServices.Auth.ProfileChanged += OnAuthStateChanged;
+    }
+
+    private void OnAuthStateChanged()
+    {
+        if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+        {
+            return;
+        }
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_quitting)
+            {
+                RefreshStatusFoot();
+            }
+        });
     }
 
     private void CreateTaskbarPlayer()
@@ -357,6 +393,8 @@ public partial class MainWindow : Window
     private void AttachPages()
     {
         HallView.Attach(Ctx);
+        ListenNowView.Attach(Ctx);
+        ListenNowView.FmActiveChanged += OnListenNowActiveChanged;
         DailyRecommendView.Attach(Ctx);
         FavoritesView.Attach(Ctx);
         PlaylistsView.Attach(Ctx);
@@ -654,8 +692,27 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnListenNowActiveChanged(bool active)
+    {
+        PlayerBar.SetQueueVisible(!active);
+        if (active && _queueOpen)
+        {
+            CloseQueue();
+        }
+    }
+
     private void ToggleQueue()
     {
+        if (ListenNowView.IsFmActive)
+        {
+            if (_queueOpen)
+            {
+                CloseQueue();
+            }
+
+            return;
+        }
+
         if (_queueOpen)
         {
             CloseQueue();
@@ -680,6 +737,7 @@ public partial class MainWindow : Window
 
     private bool LyricsSurfaceOpen => _lyricsPanelOpen
         || _stageOpen
+        || ListenNowView.Visibility == Visibility.Visible
         || AppServices.Settings.Current.DesktopLyrics.Enabled
         || (AppServices.Settings.Current.TaskbarMediaControls
             && AppServices.Settings.Current.TaskbarPlayer.ShowLyrics);
@@ -1280,6 +1338,7 @@ public partial class MainWindow : Window
         var hint = view.Kind switch
         {
             AppViewKind.Hall => "编辑为你挑选的歌单、新歌与榜单",
+            AppViewKind.ListenNow => "基于你的听歌口味实时漫游，边听边调教推荐",
             AppViewKind.DailyRecommend => "根据你的听歌口味精选 30 首歌曲，每日更新",
             AppViewKind.Favorites => "收藏的全部歌曲，向下滚动自动加载",
             AppViewKind.Playlists => "自建、收藏与榜单",
@@ -1292,6 +1351,7 @@ public partial class MainWindow : Window
         var (eyebrow, title) = view.Kind switch
         {
             AppViewKind.Hall => ("Explore", "音乐厅"),
+            AppViewKind.ListenNow => ("Listen Now", "现在就听"),
             AppViewKind.DailyRecommend => ("Daily 30", "每日推荐"),
             AppViewKind.Favorites => ("Library", "我的收藏"),
             AppViewKind.Playlists => ("Collections", "我的歌单"),
@@ -1311,6 +1371,8 @@ public partial class MainWindow : Window
         EmptyPanel.Visibility = authenticated || view.Kind is AppViewKind.Settings or AppViewKind.Downloads
             ? Visibility.Collapsed : Visibility.Visible;
         HallView.Visibility = authenticated && view.Kind == AppViewKind.Hall
+            ? Visibility.Visible : Visibility.Collapsed;
+        ListenNowView.Visibility = authenticated && view.Kind == AppViewKind.ListenNow
             ? Visibility.Visible : Visibility.Collapsed;
         DailyRecommendView.Visibility = authenticated && view.Kind == AppViewKind.DailyRecommend
             ? Visibility.Visible : Visibility.Collapsed;
@@ -1333,6 +1395,7 @@ public partial class MainWindow : Window
         SettingsView.Visibility = view.Kind == AppViewKind.Settings
             ? Visibility.Visible : Visibility.Collapsed;
         NavHall.Tag = view.Kind == AppViewKind.Hall ? "active" : null;
+        NavListenNow.Tag = view.Kind == AppViewKind.ListenNow ? "active" : null;
         NavDailyRecommend.Tag = view.Kind == AppViewKind.DailyRecommend ? "active" : null;
         NavFavorites.Tag = view.Kind == AppViewKind.Favorites ? "active" : null;
         NavPlaylists.Tag = view.Kind is AppViewKind.Playlists or AppViewKind.Playlist ? "active" : null;
@@ -1361,6 +1424,10 @@ public partial class MainWindow : Window
         {
             case AppViewKind.Hall:
                 HallView.Activate();
+                break;
+            case AppViewKind.ListenNow:
+                ListenNowView.Activate();
+                EnsureLyricsForSnapshot(_snapshot ?? AppServices.Playback.Snapshot());
                 break;
             case AppViewKind.DailyRecommend:
                 DailyRecommendView.Activate();
@@ -1396,6 +1463,12 @@ public partial class MainWindow : Window
         ReloginButton.Visibility = authenticated ? Visibility.Visible : Visibility.Collapsed;
         LogoutButton.Visibility = authenticated ? Visibility.Visible : Visibility.Collapsed;
         LoginButton.Visibility = authenticated ? Visibility.Collapsed : Visibility.Visible;
+        var profile = AppServices.Auth.CurrentSession?.Profile;
+        AccountCard.Visibility = authenticated ? Visibility.Visible : Visibility.Collapsed;
+        AccountAvatar.SourceUrl = authenticated ? profile?.AvatarUrl : null;
+        var nickname = !string.IsNullOrWhiteSpace(profile?.Nickname) ? profile!.Nickname : "华为音乐用户";
+        AccountNicknameText.Text = nickname;
+        AccountCard.ToolTip = !string.IsNullOrWhiteSpace(profile?.Nickname) ? profile!.Nickname : "已登录华为账号";
         var securityNotice = status.Notice;
         if (securityNotice != null && securityNotice != _lastSecurityNotice)
         {
@@ -1405,12 +1478,49 @@ public partial class MainWindow : Window
         _lastSecurityNotice = securityNotice;
     }
 
+    private async Task HydrateAccountProfileAsync()
+    {
+        try
+        {
+            var session = AppServices.Auth.CurrentSession;
+            if (_quitting
+                || session == null
+                || (!string.IsNullOrWhiteSpace(session.Profile?.Nickname)
+                    && !string.IsNullOrWhiteSpace(session.Profile?.AvatarUrl)))
+            {
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(session.Oauth?.AccessToken))
+            {
+                var fetched = await LoginService.TryFetchProfileAsync(session.Oauth.AccessToken)
+                    .ConfigureAwait(true);
+                if (_quitting)
+                {
+                    return;
+                }
+
+                if (fetched != null)
+                {
+                    await AppServices.Auth.UpdateProfileAsync(fetched).ConfigureAwait(true);
+                    return;
+                }
+            }
+
+            await AppServices.Auth.RefreshAsync(forceExpired: true).ConfigureAwait(true);
+        }
+        catch
+        {
+        }
+    }
+
     private async Task ResetPersonalStateAsync()
     {
         await AppServices.Playback.ResetAsync().ConfigureAwait(true);
         await Ctx.ClearPersonalStateAsync().ConfigureAwait(true);
         var authenticated = AppServices.Auth.CurrentSession != null;
         HallView.ResetAccount(authenticated);
+        ListenNowView.ResetAccount();
         DailyRecommendView.ResetAccount();
         FavoritesView.ResetAccount(authenticated);
         PlaylistsView.ResetAccount(false);
@@ -1501,6 +1611,11 @@ public partial class MainWindow : Window
     private void OnNavHallClick(object sender, RoutedEventArgs e)
     {
         Ctx.Navigate(new AppView(AppViewKind.Hall));
+    }
+
+    private void OnNavListenNowClick(object sender, RoutedEventArgs e)
+    {
+        Ctx.Navigate(new AppView(AppViewKind.ListenNow));
     }
 
     private void OnNavDailyRecommendClick(object sender, RoutedEventArgs e)

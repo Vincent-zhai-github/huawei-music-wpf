@@ -134,7 +134,18 @@ public sealed class MusicClient
             cancellationToken: cancellationToken);
     }
 
-    public Task<JsonElement> DailyRecommend(CancellationToken cancellationToken = default)
+    public const string DailyRecommendVersion12 = "12.11.30.300";
+    public const string DailyRecommendVersion15 = "15.0.0.300";
+
+    public static string NormalizeDailyRecommendVersion(string? clientVersion)
+    {
+        return string.Equals(clientVersion?.Trim(), DailyRecommendVersion15, StringComparison.Ordinal)
+            ? DailyRecommendVersion15
+            : DailyRecommendVersion12;
+    }
+
+    public Task<JsonElement> DailyRecommend(
+        string? clientVersion = null, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(_session?.Token))
         {
@@ -148,7 +159,7 @@ public sealed class MusicClient
 
         var extraHeaders = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["x-client-version"] = "12.11.30.300",
+            ["x-client-version"] = NormalizeDailyRecommendVersion(clientVersion),
         };
         return SendAsync(
             "/music-recommend-service/v1/service/recommend/querydaily",
@@ -157,6 +168,64 @@ public sealed class MusicClient
             stage: "每日推荐",
             extraHeaders: extraHeaders,
             cancellationToken: cancellationToken);
+    }
+
+    public Task<JsonElement> PrivateFm(
+        bool initial = true,
+        PrivateFmFeedback? feedback = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(_session?.Token))
+        {
+            throw new InvalidOperationException("此操作需要音乐会话");
+        }
+
+        if (string.IsNullOrWhiteSpace(_session.DeviceId))
+        {
+            throw new InvalidOperationException("当前登录会话未绑定设备标识，请重新登录以同步现在就听推荐。");
+        }
+
+        var refInfo = JsonSerializer.Serialize(new
+        {
+            download = SanitizeFeedbackIds(feedback?.Download),
+            share = SanitizeFeedbackIds(feedback?.Share),
+            dislike = SanitizeFeedbackIds(feedback?.Dislike),
+            collect = SanitizeFeedbackIds(feedback?.Collect),
+            cancel = SanitizeFeedbackIds(feedback?.Cancel),
+            play = SanitizeFeedbackIds(feedback?.Play),
+        }, CoreJson.Options);
+        var extraHeaders = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["x-client-version"] = "12.11.30.300",
+        };
+        return SendAsync(
+            "/music-recommend-service/v1/service/recommend/privatefm",
+            new
+            {
+                rcmMode = initial ? null : "3",
+                rcmScenario = initial ? "21" : "16",
+                refInfo,
+            },
+            authenticated: true,
+            stage: "现在就听",
+            extraHeaders: extraHeaders,
+            cancellationToken: cancellationToken);
+    }
+
+    private static string[] SanitizeFeedbackIds(IReadOnlyList<string>? ids)
+    {
+        if (ids == null || ids.Count == 0)
+        {
+            return Array.Empty<string>();
+        }
+
+        return ids
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id.Trim())
+            .Where(id => id.Length <= 200)
+            .Distinct(StringComparer.Ordinal)
+            .TakeLast(30)
+            .ToArray();
     }
 
     public Task<JsonElement> OperationPage(

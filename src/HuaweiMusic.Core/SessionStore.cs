@@ -8,7 +8,12 @@ namespace HuaweiMusic.Core;
 public sealed record StoredMusicSession(
     [property: JsonPropertyName("version")] int Version,
     [property: JsonPropertyName("music")] StoredMusicCredential Music,
-    [property: JsonPropertyName("oauth")] StoredOAuthCredential? OAuth = null);
+    [property: JsonPropertyName("oauth")] StoredOAuthCredential? OAuth = null,
+    [property: JsonPropertyName("profile")] StoredUserProfile? Profile = null);
+
+public sealed record StoredUserProfile(
+    [property: JsonPropertyName("nickname")] string? Nickname = null,
+    [property: JsonPropertyName("avatarUrl")] string? AvatarUrl = null);
 
 public sealed record StoredMusicCredential(
     [property: JsonPropertyName("token")] string Token,
@@ -146,6 +151,26 @@ public static class SessionStore
             oauth = new StoredOAuthCredential(refreshTokenValue, accessToken, accessExpiresAt);
         }
 
-        return new StoredMusicSession(1, new StoredMusicCredential(musicToken, snsUserID, expireTime, deviceId), oauth);
+        StoredUserProfile? profile = null;
+        if (root.TryGetProperty("profile", out var profileElement)
+            && profileElement.ValueKind == JsonValueKind.Object)
+        {
+            string? nickname = profileElement.TryGetProperty("nickname", out var nicknameProp)
+                && nicknameProp.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(nicknameProp.GetString())
+                ? nicknameProp.GetString()!.Trim()
+                : null;
+            string? avatarUrl = profileElement.TryGetProperty("avatarUrl", out var avatarProp)
+                && avatarProp.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(avatarProp.GetString())
+                ? avatarProp.GetString()!.Trim()
+                : null;
+            if (nickname != null || avatarUrl != null)
+            {
+                profile = new StoredUserProfile(nickname, avatarUrl);
+            }
+        }
+
+        return new StoredMusicSession(1, new StoredMusicCredential(musicToken, snsUserID, expireTime, deviceId), oauth, profile);
     }
 }

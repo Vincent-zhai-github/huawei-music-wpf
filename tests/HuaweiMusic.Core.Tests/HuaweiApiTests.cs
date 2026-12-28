@@ -229,4 +229,30 @@ public class HuaweiApiTests
         Assert.Equal("s2", page.Tracks[1].Id);
         Assert.False(page.Tracks[1].Available);
     }
+
+    [Fact]
+    public async Task Private_Fm_Parses_List_Rcm_Infos()
+    {
+        const string body = """
+            {"result":{"resultCode":"000000","resultMessage":"Success!"},
+             "listRcmInfos":[
+               {"contentID":"fm1","contentName":"FM Track One","contentType":"1","artistName":"艺人甲",
+                "albumID":"al1","albumName":"专辑一","status":"1",
+                "picture":{"middleImgURL":"https://x.dbankcdn.cn/fm1.jpg"}},
+               {"contentID":"fm2","contentName":"FM Track Two","contentType":"1","artistName":"艺人乙","status":"0"}]}
+            """;
+        var transport = new Sequential(body);
+        var batch = await HuaweiApi.PrivateFmAsync(
+            new MusicSession("SESSION", "SELF", null, null, "dev-01"),
+            initial: false,
+            feedback: new PrivateFmFeedback(Play: ["prev1"], Dislike: ["bad1"]),
+            fetch: transport.Fetch);
+        Assert.Equal(1, transport.Calls);
+        Assert.Equal("/music-recommend-service/v1/service/recommend/privatefm", transport.LastUrl!.AbsolutePath);
+        Assert.Equal(2, batch.Tracks.Count);
+        Assert.Equal("fm1", batch.Tracks[0].Id);
+        Assert.True(batch.Tracks[0].Available);
+        Assert.Equal("fm2", batch.Tracks[1].Id);
+        Assert.False(batch.Tracks[1].Available);
+    }
 }

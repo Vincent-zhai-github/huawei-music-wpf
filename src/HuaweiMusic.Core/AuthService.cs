@@ -59,11 +59,18 @@ public sealed class AuthService(
 
     public event Action? SessionChanged;
 
+    public event Action? ProfileChanged;
+
     public event Action? SessionExpiredDetected;
 
     private void RaiseSessionChanged()
     {
         SessionChanged?.Invoke();
+    }
+
+    private void RaiseProfileChanged()
+    {
+        ProfileChanged?.Invoke();
     }
 
     public MusicSession? CurrentSession => _session;
@@ -80,7 +87,10 @@ public sealed class AuthService(
                 stored.OAuth == null
                     ? null
                     : new MusicOAuth(stored.OAuth.RefreshToken, stored.OAuth.AccessToken, stored.OAuth.AccessExpiresAt),
-                stored.Music.DeviceId);
+                stored.Music.DeviceId,
+                stored.Profile == null
+                    ? null
+                    : new UserProfile(stored.Profile.Nickname, stored.Profile.AvatarUrl));
         _persistence = "secure";
     }
 
@@ -270,11 +280,44 @@ public sealed class AuthService(
             || description.Contains("session", StringComparison.OrdinalIgnoreCase);
     }
 
+    public async Task UpdateProfileAsync(UserProfile profile)
+    {
+        var current = _session;
+        if (current == null || _epoch.IsTransitioning())
+        {
+            return;
+        }
+
+        var merged = AuthProtocol.MergeProfiles(profile, current.Profile);
+        if (merged == null || Equals(merged, current.Profile))
+        {
+            return;
+        }
+
+        var updated = current with { Profile = merged };
+        if (_persistence != "memory-only")
+        {
+            try
+            {
+                await saveStoredSession(ToStored(updated)).ConfigureAwait(false);
+            }
+            catch
+            {
+            }
+        }
+
+        if (ReferenceEquals(_session, current))
+        {
+            _session = updated;
+            RaiseProfileChanged();
+        }
+    }
+
     private async Task<MusicSession> RunLoginAsync(CancellationToken cancellationToken)
     {
         var session = await runLoginFlow(cancellationToken).ConfigureAwait(false);
         var candidate = new MusicSession(
-            session.Token, session.SnsUserID, session.ExpireTime, session.Oauth, session.DeviceId);
+            session.Token, session.SnsUserID, session.ExpireTime, session.Oauth, session.DeviceId, session.Profile);
         await verifySession(candidate).ConfigureAwait(false);
         var previous = _session;
         _epoch.BeginTransition();
@@ -329,7 +372,8 @@ public sealed class AuthService(
                 refreshed.SnsUserID ?? current.SnsUserID,
                 refreshed.ExpireTime,
                 refreshed.Oauth ?? current.Oauth,
-                refreshed.DeviceId ?? current.DeviceId);
+                refreshed.DeviceId ?? current.DeviceId,
+                AuthProtocol.MergeProfiles(refreshed.Profile, current.Profile));
             await verifySession(candidate).ConfigureAwait(false);
             _epoch.BeginTransition();
             try
@@ -394,6 +438,9 @@ public sealed class AuthService(
                 : new StoredOAuthCredential(
                     candidate.Oauth.RefreshToken,
                     candidate.Oauth.AccessToken,
-                    candidate.Oauth.AccessExpiresAt));
+                    candidate.Oauth.AccessExpiresAt),
+            candidate.Profile == null
+                ? null
+                : new StoredUserProfile(candidate.Profile.Nickname, candidate.Profile.AvatarUrl));
     }
 }

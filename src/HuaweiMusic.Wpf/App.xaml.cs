@@ -26,6 +26,22 @@ public partial class App : Application
         }
 
         base.OnStartup(e);
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception ex)
+            {
+                AppLog.Write(AppServices.DataDirectory, $"[crash] AppDomain unhandled: {ex}");
+            }
+        };
+        DispatcherUnhandledException += (_, args) =>
+        {
+            AppLog.Write(AppServices.DataDirectory, $"[crash] Dispatcher unhandled: {args.Exception}");
+        };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            AppLog.Write(AppServices.DataDirectory, $"[crash] UnobservedTask: {args.Exception}");
+            args.SetObserved();
+        };
         AppServices.Settings.Changed += () =>
         {
             if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)

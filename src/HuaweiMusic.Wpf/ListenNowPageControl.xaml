@@ -1,0 +1,168 @@
+<local:PageControl x:Class="HuaweiMusic.Wpf.ListenNowPageControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:HuaweiMusic.Wpf">
+    <Grid Margin="4,0,8,8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="332"/>
+            <ColumnDefinition Width="20"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- 左侧：封面与 FM 控制区 -->
+        <Border Grid.Column="0" CornerRadius="16" Background="{DynamicResource InsetFillBrush}"
+                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Padding="22,22,22,18">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="DislikeButton" Grid.Column="0" Style="{StaticResource GhostButton}"
+                                Padding="12,8" Margin="0,0,8,0" ToolTip="不喜欢，跳过并优化后续推荐"
+                                Click="OnDislikeClick">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8E0;" FontFamily="{DynamicResource IconFont}" FontSize="13"
+                                           VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock Text="不喜欢" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="PlayPauseButton" Grid.Column="1" Style="{StaticResource PrimaryButton}"
+                                Padding="14,8" Margin="0,0,8,0" HorizontalContentAlignment="Center"
+                                Click="OnPlayPauseClick">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <TextBlock x:Name="PlayPauseIcon" Text="&#xE768;" FontFamily="{DynamicResource IconFont}"
+                                           FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock x:Name="PlayPauseText" Text="播放" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="NextButton" Grid.Column="2" Style="{StaticResource GhostButton}"
+                                Padding="10,8" Margin="0,0,8,0" ToolTip="下一首"
+                                Click="OnNextClick">
+                            <TextBlock Text="&#xE893;" FontFamily="{DynamicResource IconFont}" FontSize="13"/>
+                        </Button>
+                        <Button x:Name="FavoriteButton" Grid.Column="3" Style="{StaticResource GhostButton}"
+                                Padding="10,8" Margin="0" ToolTip="收藏 / 取消收藏"
+                                Click="OnFavoriteClick">
+                            <TextBlock x:Name="FavoriteIcon" Text="&#xEB51;" FontFamily="{DynamicResource IconFont}"
+                                       FontSize="13"/>
+                        </Button>
+                    </Grid>
+                    <TextBlock x:Name="StatusText" Text="准备开启私人漫游…" FontSize="11"
+                               Foreground="{DynamicResource TextMutedBrush}" TextAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+
+                <StackPanel VerticalAlignment="Center">
+                    <Border Width="256" Height="256" CornerRadius="14" HorizontalAlignment="Center"
+                            Background="{DynamicResource PlaceholderBrush}"
+                            BorderBrush="{DynamicResource CoverEdgeBrush}" BorderThickness="1"
+                            Effect="{DynamicResource CoverShadow}">
+                        <local:CoverImage x:Name="Cover" CornerRadius="14"/>
+                    </Border>
+                    <TextBlock x:Name="TrackTitleText" Text="现在就听" FontSize="20" FontWeight="Bold"
+                               Foreground="{DynamicResource InkBrush}" Margin="0,18,0,4"
+                               TextTrimming="CharacterEllipsis" TextAlignment="Center"/>
+                    <TextBlock x:Name="TrackArtistText" Text="个性化私人漫游" FontSize="13"
+                               Foreground="{DynamicResource Ink2Brush}"
+                               TextTrimming="CharacterEllipsis" TextAlignment="Center"/>
+                    <TextBlock x:Name="TrackAlbumText" Text="" FontSize="11"
+                               Foreground="{DynamicResource Ink3Brush}" Margin="0,3,0,0"
+                               TextTrimming="CharacterEllipsis" TextAlignment="Center"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 右侧：歌词 -->
+        <Border Grid.Column="2" CornerRadius="16" Background="{DynamicResource InsetFillBrush}"
+                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Padding="16,14">
+            <Grid>
+                <TextBlock x:Name="LyricsEmptyText" Text="开始播放后显示歌词"
+                           FontSize="15" Foreground="{DynamicResource TextMutedBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           TextWrapping="Wrap" TextAlignment="Center"/>
+                <ListBox x:Name="LyricsList" BorderThickness="0" Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                         ScrollViewer.CanContentScroll="False"
+                         VirtualizingPanel.IsVirtualizing="False"
+                         SelectionMode="Single"
+                         SelectionChanged="OnLyricsSelectionChanged">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="bd" Background="Transparent" CornerRadius="8" Padding="10,6">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource HoverTintBrush}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <Grid>
+                                    <TextBlock x:Name="PlainLine" Text="{Binding Text}" FontSize="15" TextWrapping="Wrap"
+                                               TextAlignment="{Binding LyricsTextAlignment, RelativeSource={RelativeSource AncestorType=local:ListenNowPageControl}}"
+                                               FontWeight="{Binding Weight}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Active}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <local:LyricLineText x:Name="KaraokeLine" Visibility="Collapsed" FontSize="15"
+                                                         TextWrapping="Wrap" FontWeight="{Binding Weight}"
+                                                         TextAlignment="{Binding LyricsTextAlignment, RelativeSource={RelativeSource AncestorType=local:ListenNowPageControl}}"
+                                                         Foreground="{DynamicResource Ink2Brush}"
+                                                         Active="{Binding Active}"
+                                                         Segments="{Binding Segments}"
+                                                         ProgressMs="{Binding ProgressMs}"
+                                                         LineEndMs="{Binding EndMs}"
+                                                         SungBrush="{DynamicResource AccentBrush}"
+                                                         UnsungBrush="{DynamicResource TextMutedBrush}"
+                                                         IdleBrush="{DynamicResource Ink2Brush}"/>
+                                </Grid>
+                                <TextBlock Text="{Binding Translation}" FontSize="12"
+                                           TextAlignment="{Binding LyricsTextAlignment, RelativeSource={RelativeSource AncestorType=local:ListenNowPageControl}}"
+                                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0"
+                                           TextWrapping="Wrap" Visibility="{Binding TranslationVisibility}"/>
+                            </StackPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding HasSegments}" Value="True">
+                                    <Setter TargetName="PlainLine" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="KaraokeLine" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Button x:Name="LyricsAlignButton" Style="{StaticResource IconButton}"
+                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Panel.ZIndex="2" Opacity="0.72"
+                        ToolTip="切换歌词对齐方式（靠左 / 居中）"
+                        Click="OnLyricsAlignClick">
+                    <TextBlock x:Name="LyricsAlignIcon" Text="&#xE8E4;" FontFamily="{DynamicResource IconFont}" FontSize="13"/>
+                </Button>
+            </Grid>
+        </Border>
+    </Grid>
+</local:PageControl>

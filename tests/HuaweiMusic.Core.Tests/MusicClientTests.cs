@@ -479,6 +479,52 @@ public class MusicClientTests
         Assert.Equal(1, body.GetProperty("rcmScenario").GetInt32());
         Assert.Equal(1, body.GetProperty("scenario").GetInt32());
         Assert.Equal(1, body.GetProperty("termType").GetInt32());
+
+        await client.DailyRecommend(MusicClient.DailyRecommendVersion15);
+        Assert.Equal("15.0.0.300", captured[1].ClientVersion);
+    }
+
+    [Fact]
+    public async Task Private_Fm_Requires_Bound_Session_And_Sends_Scenario_And_Feedback()
+    {
+        var anonymous = new MusicClient(null, (_, _) => Task.FromResult(Success()));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.PrivateFm());
+        Assert.Contains("需要音乐会话", error.Message);
+
+        var unbound = new MusicClient(Session("SESSION", "SNS123"), (_, _) => Task.FromResult(Success()));
+        var unboundError = await Assert.ThrowsAsync<InvalidOperationException>(() => unbound.PrivateFm());
+        Assert.Contains("设备标识", unboundError.Message);
+
+        var boundSession = new MusicSession("SESSION", "SNS123", null, null, "dev-fm01");
+        var (client, captured, _) = CaptureClient(boundSession);
+        await client.PrivateFm(initial: true);
+        await client.PrivateFm(
+            initial: false,
+            feedback: new PrivateFmFeedback(
+                Play: ["s1", "s1", "  "],
+                Collect: ["s2"],
+                Dislike: ["s3"]));
+
+        Assert.Equal(2, captured.Count);
+        var first = captured[0];
+        Assert.Equal(HttpMethod.Post, first.Method);
+        Assert.Equal("/music-recommend-service/v1/service/recommend/privatefm", first.Url.AbsolutePath);
+        Assert.Equal("dev-fm01;type=3", first.DeviceId);
+        Assert.Equal("12.11.30.300", first.ClientVersion);
+        var firstBody = JsonDocument.Parse(first.Body!).RootElement;
+        Assert.Equal("21", firstBody.GetProperty("rcmScenario").GetString());
+        Assert.False(firstBody.TryGetProperty("rcmMode", out _));
+        var firstRef = JsonDocument.Parse(firstBody.GetProperty("refInfo").GetString()!).RootElement;
+        Assert.Empty(firstRef.GetProperty("play").EnumerateArray());
+
+        var second = captured[1];
+        var secondBody = JsonDocument.Parse(second.Body!).RootElement;
+        Assert.Equal("16", secondBody.GetProperty("rcmScenario").GetString());
+        Assert.Equal("3", secondBody.GetProperty("rcmMode").GetString());
+        var secondRef = JsonDocument.Parse(secondBody.GetProperty("refInfo").GetString()!).RootElement;
+        Assert.Equal(["s1"], secondRef.GetProperty("play").EnumerateArray().Select(e => e.GetString()).ToArray());
+        Assert.Equal(["s2"], secondRef.GetProperty("collect").EnumerateArray().Select(e => e.GetString()).ToArray());
+        Assert.Equal(["s3"], secondRef.GetProperty("dislike").EnumerateArray().Select(e => e.GetString()).ToArray());
     }
 
     private sealed class TrackingContent(string body, Action onDisposed)

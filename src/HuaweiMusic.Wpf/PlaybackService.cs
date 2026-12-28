@@ -22,7 +22,8 @@ public sealed record PlaybackSnapshot(
     IReadOnlyList<Track> Queue,
     int Cursor,
     int OrderCount,
-    IReadOnlyList<int>? Order = null);
+    IReadOnlyList<int>? Order = null,
+    bool IsPrivateFm = false);
 
 public sealed class PlaybackService : IDisposable
 {
@@ -37,6 +38,7 @@ public sealed class PlaybackService : IDisposable
     private IReadOnlyList<Track> _queue = Array.Empty<Track>();
     private IReadOnlyList<int> _order = Array.Empty<int>();
     private int _cursor = -1;
+    private bool _isPrivateFm;
     private IReadOnlyList<int> _playHistory = Array.Empty<int>();
 
     private int _generation;
@@ -135,9 +137,12 @@ public sealed class PlaybackService : IDisposable
         _queue,
         _cursor,
         _order.Count,
-        _order);
+        _order,
+        _isPrivateFm);
 
     public bool HasFault => _hasFault;
+
+    public bool IsPrivateFm => _isPrivateFm;
 
     public double SamplePosition()
     {
@@ -235,15 +240,19 @@ public sealed class PlaybackService : IDisposable
                 _cursor = 0;
             }
 
+            _isPrivateFm = saved.IsPrivateFm;
             _lastKnownPosition = saved.PositionSeconds;
             _restoredPosition = saved.PositionSeconds > 1 ? saved.PositionSeconds : null;
-            MessagePosted?.Invoke($"已恢复上次队列（{saved.Tracks.Count} 首），点击播放继续。");
+            if (!_isPrivateFm)
+            {
+                MessagePosted?.Invoke($"已恢复上次队列（{saved.Tracks.Count} 首），点击播放继续。");
+            }
         }
 
         Emit();
     }
 
-    public async Task PlayAsync(IReadOnlyList<Track> tracks, int index)
+    public async Task PlayAsync(IReadOnlyList<Track> tracks, int index, bool isPrivateFm = false)
     {
         if (tracks.Count == 0)
         {
@@ -277,6 +286,7 @@ public sealed class PlaybackService : IDisposable
         _playHistory = Array.Empty<int>();
         _consecutiveFailures = 0;
         SetFault(false);
+        _isPrivateFm = isPrivateFm;
         _queue = playable;
         _order = _settingsController.Current.Shuffle
             ? QueueMath.BuildShuffleOrder(playable.Count, newIndex)
@@ -443,6 +453,49 @@ public sealed class PlaybackService : IDisposable
         await SaveQueueAsync().ConfigureAwait(false);
         MessagePosted?.Invoke($"已将「{track.Title}」添加到播放队列末尾（共 {_queue.Count} 首）。");
         Emit();
+    }
+
+    public async Task<int> AppendTracksSilentlyAsync(IReadOnlyList<Track> tracks)
+    {
+        if (tracks.Count == 0 || _disposed)
+        {
+            return 0;
+        }
+
+        var existing = new HashSet<string>(_queue.Select(item => item.Id), StringComparer.Ordinal);
+        var toAdd = new List<Track>();
+        foreach (var track in tracks)
+        {
+            if (track != null && track.Available && existing.Add(track.Id))
+            {
+                toAdd.Add(track);
+            }
+        }
+
+        if (toAdd.Count == 0)
+        {
+            return 0;
+        }
+
+        if (_queue.Count == 0)
+        {
+            await PlayAsync(toAdd, 0).ConfigureAwait(false);
+            return toAdd.Count;
+        }
+
+        var nextQueue = new List<Track>(_queue);
+        var nextOrder = new List<int>(_order);
+        foreach (var track in toAdd)
+        {
+            nextQueue.Add(track);
+            nextOrder.Add(nextQueue.Count - 1);
+        }
+
+        _queue = nextQueue;
+        _order = nextOrder;
+        await SaveQueueAsync().ConfigureAwait(false);
+        Emit();
+        return toAdd.Count;
     }
 
     public async Task RemoveFromQueueAsync(int queueIndex)
@@ -753,6 +806,7 @@ public sealed class PlaybackService : IDisposable
         _queue = Array.Empty<Track>();
         _order = Array.Empty<int>();
         _cursor = -1;
+        _isPrivateFm = false;
         _lastKnownPosition = 0;
         _lastKnownDuration = 0;
         _listenSeconds = 0;
@@ -1367,7 +1421,7 @@ public sealed class PlaybackService : IDisposable
         try
         {
             var index = _cursor >= 0 && _cursor < _order.Count ? _order[_cursor] : 0;
-            await QueueStore.SaveAsync(_dataDirectory, new SavedQueue(_queue, index, _lastKnownPosition))
+            await QueueStore.SaveAsync(_dataDirectory, new SavedQueue(_queue, index, _lastKnownPosition, _isPrivateFm))
                 .ConfigureAwait(false);
         }
         catch

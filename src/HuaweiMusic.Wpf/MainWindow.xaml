@@ -36,6 +36,28 @@
                 </Grid.ColumnDefinitions>
                 <Border CornerRadius="{DynamicResource RadiusXL}" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource SidebarBorderBrush}" BorderThickness="1" Effect="{DynamicResource PanelShadow}">
                     <DockPanel Margin="14,22,14,14">
+                        <Border x:Name="AccountCard" DockPanel.Dock="Bottom" Visibility="Collapsed"
+                                Margin="0,12,0,0" Padding="10,9" CornerRadius="12"
+                                Background="{DynamicResource SubtleFillBrush}"
+                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="34" Height="34" CornerRadius="17"
+                                        Background="{DynamicResource PlaceholderBrush}"
+                                        BorderBrush="{DynamicResource CoverEdgeBrush}" BorderThickness="1">
+                                    <local:CoverImage x:Name="AccountAvatar" Width="32" Height="32"
+                                                      CornerRadius="16" FallbackGlyph="&#xE77B;"/>
+                                </Border>
+                                <TextBlock x:Name="AccountNicknameText" Grid.Column="1" Text="华为音乐用户"
+                                           Margin="10,0,0,0" VerticalAlignment="Center"
+                                           FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource InkBrush}"
+                                           TextTrimming="CharacterEllipsis"/>
+                            </Grid>
+                        </Border>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="8,0,8,30">
@@ -47,6 +69,12 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE8D6;" Style="{StaticResource NavIconStyle}" Margin="0,0,11,0"/>
                                         <TextBlock Text="音乐厅"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="NavListenNow" Style="{StaticResource NavButtonStyle}" Click="OnNavListenNowClick">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE7F6;" Style="{StaticResource NavIconStyle}" Margin="0,0,11,0"/>
+                                        <TextBlock Text="现在就听"/>
                                     </StackPanel>
                                 </Button>
                                 <Button x:Name="NavDailyRecommend" Style="{StaticResource NavButtonStyle}" Click="OnNavDailyRecommendClick">
@@ -118,6 +146,7 @@
                         </Grid>
                         <Grid>
                             <local:HallPageControl x:Name="HallView" Visibility="Collapsed"/>
+                            <local:ListenNowPageControl x:Name="ListenNowView" Visibility="Collapsed"/>
                             <local:DailyRecommendPageControl x:Name="DailyRecommendView" Visibility="Collapsed"/>
                             <local:FavoritesPageControl x:Name="FavoritesView" Visibility="Collapsed"/>
                             <local:PlaylistsPageControl x:Name="PlaylistsView" Visibility="Collapsed"/>

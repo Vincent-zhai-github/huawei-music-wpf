@@ -90,6 +90,11 @@ public partial class PlayerBarControl : UserControl
 
     public bool LyricsPanelOpen { get; set; }
 
+    public void SetQueueVisible(bool visible)
+    {
+        QueueButton.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     public void SetFault(bool hasFault)
     {
         _fault = hasFault;

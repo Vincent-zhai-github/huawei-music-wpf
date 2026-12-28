@@ -61,12 +61,15 @@ public sealed record AlbumEntry(string Id, string Title, string? CoverUrl, doubl
 
 public sealed record Playback(string Url, Quality? ActualQuality, string? ContentType, double? DurationSeconds);
 
+public sealed record UserProfile(string? Nickname, string? AvatarUrl);
+
 public sealed record MusicSession(
     string Token,
     string? SnsUserID,
     string? ExpireTime,
     MusicOAuth? Oauth,
-    string? DeviceId = null);
+    string? DeviceId = null,
+    UserProfile? Profile = null);
 
 public sealed record MusicOAuth(
     string RefreshToken,
@@ -139,6 +142,16 @@ public sealed record DailyRecommendPage(
     string? Description,
     string? CoverUrl,
     IReadOnlyList<Track> Tracks);
+
+public sealed record PrivateFmFeedback(
+    IReadOnlyList<string>? Play = null,
+    IReadOnlyList<string>? Collect = null,
+    IReadOnlyList<string>? Cancel = null,
+    IReadOnlyList<string>? Dislike = null,
+    IReadOnlyList<string>? Download = null,
+    IReadOnlyList<string>? Share = null);
+
+public sealed record PrivateFmBatch(IReadOnlyList<Track> Tracks);
 
 public sealed record AlbumDetail(AlbumSummary Album, IReadOnlyList<Track> Tracks, int NextStart, bool HasMore);
 

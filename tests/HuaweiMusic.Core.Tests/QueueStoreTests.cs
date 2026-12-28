@@ -147,6 +147,17 @@ public sealed class QueueStoreTests : IDisposable
         var raw = await File.ReadAllTextAsync(Path.Combine(_directory, "queue.json"));
         Assert.Contains("\"schemaVersion\":1", raw);
         Assert.Contains("\"quality\":\"lossless\"", raw);
+        Assert.False(loaded.IsPrivateFm);
+    }
+
+    [Fact]
+    public async Task PrivateFmFlagRoundTrips()
+    {
+        await QueueStore.SaveAsync(_directory, new SavedQueue([T("fm1"), T("fm2")], 0, 18.5, IsPrivateFm: true));
+        var loaded = await QueueStore.LoadAsync(_directory);
+        Assert.NotNull(loaded);
+        Assert.True(loaded.IsPrivateFm);
+        Assert.Equal(18.5, loaded.PositionSeconds);
     }
 
     [Fact]

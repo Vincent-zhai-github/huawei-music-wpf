@@ -476,4 +476,25 @@ public sealed class AuthServiceTests
         Assert.NotNull(mapped);
         Assert.Equal(1, notified);
     }
+
+    [Fact]
+    public async Task UpdateProfilePersistsAndNotifiesWithoutClearingSession()
+    {
+        var backend = new FakeBackend();
+        var service = backend.Create();
+        Assert.True((await service.LoginAsync()).Ok);
+
+        var profileChanged = 0;
+        var sessionChanged = 0;
+        service.ProfileChanged += () => profileChanged++;
+        service.SessionChanged += () => sessionChanged++;
+
+        await service.UpdateProfileAsync(new UserProfile("林间听雨", "https://example.com/u.png"));
+        Assert.Equal(1, profileChanged);
+        Assert.Equal(0, sessionChanged);
+        Assert.Equal("林间听雨", service.CurrentSession!.Profile!.Nickname);
+        Assert.Equal("https://example.com/u.png", service.CurrentSession.Profile.AvatarUrl);
+        Assert.Equal("林间听雨", backend.Stored!.Profile!.Nickname);
+        Assert.Equal("https://example.com/u.png", backend.Stored.Profile.AvatarUrl);
+    }
 }

@@ -53,6 +53,10 @@ public sealed class CoverImage : Grid
         nameof(CornerRadius), typeof(CornerRadius), typeof(CoverImage),
         new PropertyMetadata(default(CornerRadius), OnCornerRadiusChanged));
 
+    public static readonly DependencyProperty FallbackGlyphProperty = DependencyProperty.Register(
+        nameof(FallbackGlyph), typeof(string), typeof(CoverImage),
+        new PropertyMetadata("\uE8D6", OnFallbackGlyphChanged));
+
     public CoverImage()
     {
         ClipToBounds = true;
@@ -80,6 +84,12 @@ public sealed class CoverImage : Grid
         set => SetValue(CornerRadiusProperty, value);
     }
 
+    public string FallbackGlyph
+    {
+        get => (string)GetValue(FallbackGlyphProperty);
+        set => SetValue(FallbackGlyphProperty, value);
+    }
+
     public static void ClearCache()
     {
         CoverIndex.Clear();
@@ -93,6 +103,11 @@ public sealed class CoverImage : Grid
     private static void OnCornerRadiusChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         ((CoverImage)d).UpdateClip();
+    }
+
+    private static void OnFallbackGlyphChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        ((CoverImage)d)._glyph.Text = (string?)e.NewValue ?? "\uE8D6";
     }
 
     private void UpdateClip()

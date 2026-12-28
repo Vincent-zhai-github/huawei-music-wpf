@@ -531,6 +531,11 @@ public static class Library
         return new DailyRecommendPage(title, description, cover, tracks);
     }
 
+    public static PrivateFmBatch PrivateFmFrom(in JsonElement response)
+    {
+        return new PrivateFmBatch(TracksFrom(Nullish(response, "listRcmInfos", "songSimpleInfos")));
+    }
+
     public static AlbumResult AlbumFrom(in JsonElement response)
     {
         var detail = Nullish(response, "albumInfoEx");

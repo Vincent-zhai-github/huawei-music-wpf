@@ -93,9 +93,10 @@ public static class AuthProtocol
 {
     public const string AuthorizeEndpoint = "https://oauth-login.platform.hicloud.com/oauth2/v3/authorize";
     public const string TokenEndpoint = "https://oauth-login.cloud.huawei.com/oauth2/v3/token";
+    public const string UserInfoEndpoint = "https://account.cloud.huawei.com/rest.php?nsp_svc=GOpen.User.getInfo";
     public const string MusicEndpoint = "https://api-drcn.music.dbankcloud.cn";
 
-    public static readonly ResearchClientConfig ResearchClient = new("101444301", "hms://redirect_uri", ["openid"]);
+    public static readonly ResearchClientConfig ResearchClient = new("101444301", "hms://redirect_uri", ["openid", "profile"]);
 
     private static readonly IReadOnlyDictionary<string, string> FormHeaders = new Dictionary<string, string>
     {
@@ -380,6 +381,114 @@ public static class AuthProtocol
         }
 
         return data;
+    }
+
+    public static async Task<UserProfile?> FetchUserProfileAsync(
+        string accessToken, HttpFetch? fetch = null, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(accessToken))
+        {
+            return null;
+        }
+
+        var body = FormUrlEncode(
+        [
+            new KeyValuePair<string, string>("access_token", accessToken),
+            new KeyValuePair<string, string>("getNickName", "1"),
+        ]);
+        var data = await PostAsync(UserInfoEndpoint, body, FormHeaders, "获取账号信息", fetch, cancellationToken);
+        var nickname = CleanProfileText(FirstNonEmptyProperty(data, "displayName", "nickName", "name"));
+        var avatarUrl = CleanAvatarUrl(FirstNonEmptyProperty(data, "headPictureURL", "picture", "avatarUrl"));
+        return nickname == null && avatarUrl == null ? null : new UserProfile(nickname, avatarUrl);
+    }
+
+    public static UserProfile? TryParseProfileFromIdToken(in JsonElement tokenResponse)
+    {
+        if (tokenResponse.ValueKind != JsonValueKind.Object
+            || !tokenResponse.TryGetProperty("id_token", out var idTokenProp)
+            || idTokenProp.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        var idToken = idTokenProp.GetString();
+        if (string.IsNullOrWhiteSpace(idToken))
+        {
+            return null;
+        }
+
+        var parts = idToken.Split('.');
+        if (parts.Length < 2 || string.IsNullOrWhiteSpace(parts[1]))
+        {
+            return null;
+        }
+
+        try
+        {
+            var payloadBytes = Base64UrlDecode(parts[1]);
+            using var document = JsonDocument.Parse(payloadBytes);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+
+            var nickname = CleanProfileText(FirstNonEmptyProperty(root, "display_name", "displayName", "name", "nickname"));
+            var avatarUrl = CleanAvatarUrl(FirstNonEmptyProperty(root, "picture", "headPictureURL", "avatar"));
+            return nickname == null && avatarUrl == null ? null : new UserProfile(nickname, avatarUrl);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static UserProfile? MergeProfiles(UserProfile? primary, UserProfile? fallback)
+    {
+        var nickname = CleanProfileText(primary?.Nickname) ?? CleanProfileText(fallback?.Nickname);
+        var avatarUrl = CleanAvatarUrl(primary?.AvatarUrl) ?? CleanAvatarUrl(fallback?.AvatarUrl);
+        return nickname == null && avatarUrl == null ? null : new UserProfile(nickname, avatarUrl);
+    }
+
+    private static byte[] Base64UrlDecode(string segment)
+    {
+        var padded = segment.Replace('-', '+').Replace('_', '/');
+        var remainder = padded.Length % 4;
+        if (remainder == 2)
+        {
+            padded += "==";
+        }
+        else if (remainder == 3)
+        {
+            padded += "=";
+        }
+
+        return Convert.FromBase64String(padded);
+    }
+
+    private static string? CleanProfileText(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var cleaned = Regex.Replace(raw.Trim(), @"[\r\n\t\p{C}]+", " ");
+        return cleaned.Length == 0 ? null : cleaned;
+    }
+
+    private static string? CleanAvatarUrl(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var trimmed = raw.Trim();
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+            ? trimmed
+            : null;
     }
 
     internal static string SanitizeCode(string? raw)

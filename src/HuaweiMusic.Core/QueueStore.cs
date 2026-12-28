@@ -2,7 +2,11 @@ using System.Text.Json;
 
 namespace HuaweiMusic.Core;
 
-public sealed record SavedQueue(IReadOnlyList<Track> Tracks, int Index, double PositionSeconds);
+public sealed record SavedQueue(
+    IReadOnlyList<Track> Tracks,
+    int Index,
+    double PositionSeconds,
+    bool IsPrivateFm = false);
 
 public static class QueueStore
 {
@@ -76,7 +80,9 @@ public static class QueueStore
             && positionElement.GetDouble() >= 0
             ? positionElement.GetDouble()
             : 0;
-        return new SavedQueue(tracks, index, positionSeconds);
+        var isPrivateFm = input.TryGetProperty("isPrivateFm", out var fmElement)
+            && fmElement.ValueKind == JsonValueKind.True;
+        return new SavedQueue(tracks, index, positionSeconds, isPrivateFm);
     }
 
     internal static Track? SanitizeTrack(in JsonElement value)

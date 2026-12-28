@@ -218,6 +218,34 @@ public partial class LoginWindow : Window
         }
     }
 
+    protected override void OnClosed(EventArgs e)
+    {
+        _timeout?.Stop();
+        _loginPageGrace?.Stop();
+        try
+        {
+            if (LoginView.CoreWebView2 is { } core)
+            {
+                core.NavigationStarting -= OnNavigationStarting;
+                core.NewWindowRequested -= OnNewWindowRequested;
+                core.NavigationCompleted -= OnNavigationCompleted;
+            }
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            LoginView.Dispose();
+        }
+        catch
+        {
+        }
+
+        base.OnClosed(e);
+    }
+
     private void OnCancelClick(object sender, RoutedEventArgs e)
     {
         RequestCancel();

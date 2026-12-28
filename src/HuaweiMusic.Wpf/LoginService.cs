@@ -60,12 +60,21 @@ public static class LoginService
                 var music = await AuthProtocol.ExchangeMusicSessionAsync(
                     current.Oauth.AccessToken, cancellationToken: cancellationToken, deviceId: deviceId)
                     .ConfigureAwait(false);
+                var profile = current.Profile;
+                if (string.IsNullOrWhiteSpace(profile?.Nickname) || string.IsNullOrWhiteSpace(profile?.AvatarUrl))
+                {
+                    var fetched = await TryFetchProfileAsync(current.Oauth.AccessToken, cancellationToken)
+                        .ConfigureAwait(false);
+                    profile = AuthProtocol.MergeProfiles(fetched, profile);
+                }
+
                 var session = new MusicSession(
                     RequiredString(music, "token"),
                     OptionalString(music, "snsUserID") ?? current.SnsUserID,
                     OptionalString(music, "expireTime"),
                     current.Oauth,
-                    deviceId);
+                    deviceId,
+                    profile);
                 AppLog.Write(
                     AppServices.DataDirectory,
                     $"[auth-refresh] loginex fast-path succeeded expireTime={session.ExpireTime ?? "none"}");
@@ -138,8 +147,13 @@ public static class LoginService
         var refreshToken = OptionalString(tokens, "refresh_token") ?? fallbackRefreshToken;
         var accessExpiresAt = AuthProtocol.ComputeAccessExpiresAt(tokens);
         var deviceId = AuthProtocol.CreateDeviceId();
-        var music = await AuthProtocol.ExchangeMusicSessionAsync(
-            accessToken, cancellationToken: cancellationToken, deviceId: deviceId).ConfigureAwait(false);
+        var musicTask = AuthProtocol.ExchangeMusicSessionAsync(
+            accessToken, cancellationToken: cancellationToken, deviceId: deviceId);
+        var profileTask = TryFetchProfileAsync(accessToken, cancellationToken);
+        var music = await musicTask.ConfigureAwait(false);
+        var fetchedProfile = await profileTask.ConfigureAwait(false);
+        var idTokenProfile = AuthProtocol.TryParseProfileFromIdToken(tokens);
+        var profile = AuthProtocol.MergeProfiles(fetchedProfile, idTokenProfile);
         return new MusicSession(
             RequiredString(music, "token"),
             OptionalString(music, "snsUserID"),
@@ -147,7 +161,27 @@ public static class LoginService
             string.IsNullOrEmpty(refreshToken)
                 ? null
                 : new MusicOAuth(refreshToken, accessToken, accessExpiresAt),
-            deviceId);
+            deviceId,
+            profile);
+    }
+
+    public static async Task<UserProfile?> TryFetchProfileAsync(
+        string accessToken, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await AuthProtocol.FetchUserProfileAsync(
+                accessToken, cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception error)
+        {
+            AppLog.Write(AppServices.DataDirectory, $"[auth-profile] fetch failed: {error.Message}");
+            return null;
+        }
     }
 
     private static string RequiredString(in JsonElement element, string name)

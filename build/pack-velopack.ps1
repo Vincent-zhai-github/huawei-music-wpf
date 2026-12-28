@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string]$Version = "",
     [string]$Runtime = "win-x64",
@@ -13,6 +13,10 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+[Console]::InputEncoding = [System.Text.Encoding]::UTF8
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
+cmd /c "chcp 65001 >nul" 2>$null
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
@@ -107,7 +111,7 @@ try {
     Write-Host "Packing Velopack release v$Version into $releaseDir..."
     & $vpkPath pack `
         --packId "HuaweiMusic" `
-        --packTitle "HuaweiMusic" `
+        --packTitle "华为音乐" `
         --packVersion $Version `
         --packDir $publishDir `
         --mainExe "HuaweiMusic.Wpf.exe" `

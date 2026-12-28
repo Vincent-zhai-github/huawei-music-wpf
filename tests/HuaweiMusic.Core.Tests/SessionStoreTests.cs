@@ -125,6 +125,26 @@ public sealed class SessionStoreTests : IDisposable
         Assert.Equal(new StoredOAuthCredential("RT", "AT", null), sanitized!.OAuth);
     }
 
+    [Fact]
+    public async Task UserProfileRoundTripsAndNormalizesBlankValues()
+    {
+        var withProfile = new StoredMusicSession(
+            1,
+            new StoredMusicCredential("TEST-ONLY", "USER-1", "20270101000000"),
+            new StoredOAuthCredential("TEST-RT"),
+            new StoredUserProfile("测试用户", "https://example.com/avatar.jpg"));
+        Assert.True(await SessionStore.SaveSessionAsync(_directory, withProfile));
+        var loaded = await SessionStore.LoadSessionAsync(_directory);
+        Assert.Equal(withProfile, loaded);
+
+        await WriteEncryptedRawAsync("""
+            {"version":1,"music":{"token":"BLANK-PROFILE"},"profile":{"nickname":"  ","avatarUrl":""}}
+            """);
+        var normalized = await SessionStore.LoadSessionAsync(_directory);
+        Assert.NotNull(normalized);
+        Assert.Null(normalized!.Profile);
+    }
+
     private async Task WriteEncryptedRawAsync(string json)
     {
         Directory.CreateDirectory(_directory);
