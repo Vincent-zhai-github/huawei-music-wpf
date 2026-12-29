@@ -8,7 +8,11 @@ public partial class App : Application
     [STAThread]
     public static void Main(string[] args)
     {
-        VelopackApp.Build().Run();
+        VelopackApp.Build()
+            .OnAfterInstallFastCallback(_ => AppBrandingSync.ApplyInstalledBranding())
+            .OnAfterUpdateFastCallback(_ => AppBrandingSync.ApplyInstalledBranding())
+            .OnBeforeUninstallFastCallback(_ => AppBrandingSync.CleanupBeforeUninstall())
+            .Run();
         var app = new App();
         app.InitializeComponent();
         app.Run();
@@ -17,6 +21,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         AppUserModelId.SetForProcess();
+        AppBrandingSync.ApplyInstalledBranding();
         AppServices.Initialize();
         if (!SingleInstance.Acquire())
         {
