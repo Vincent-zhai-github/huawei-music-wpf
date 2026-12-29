@@ -90,7 +90,18 @@
                          ScrollViewer.CanContentScroll="False"
                          VirtualizingPanel.IsVirtualizing="False"
                          SelectionMode="Single"
-                         SelectionChanged="OnLyricsSelectionChanged">
+                         SelectionChanged="OnLyricsSelectionChanged"
+                         PreviewMouseWheel="OnLyricsWheel">
+                    <ListBox.OpacityMask>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#00FFFFFF" Offset="0"/>
+                            <GradientStop Color="#00FFFFFF" Offset="0.02"/>
+                            <GradientStop Color="#FFFFFFFF" Offset="0.18"/>
+                            <GradientStop Color="#FFFFFFFF" Offset="0.78"/>
+                            <GradientStop Color="#00FFFFFF" Offset="0.98"/>
+                            <GradientStop Color="#00FFFFFF" Offset="1"/>
+                        </LinearGradientBrush>
+                    </ListBox.OpacityMask>
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -98,14 +109,9 @@
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="bd" Background="Transparent" CornerRadius="8" Padding="10,6">
+                                        <Border Background="Transparent" Padding="12,9">
                                             <ContentPresenter/>
                                         </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource HoverTintBrush}"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Setter.Value>
                             </Setter>
@@ -115,35 +121,67 @@
                         <DataTemplate>
                             <StackPanel>
                                 <Grid>
-                                    <TextBlock x:Name="PlainLine" Text="{Binding Text}" FontSize="15" TextWrapping="Wrap"
+                                    <TextBlock x:Name="PlainLine" Text="{Binding Text}" FontSize="{Binding StageFontSize}" TextWrapping="Wrap"
                                                TextAlignment="{Binding LyricsTextAlignment, RelativeSource={RelativeSource AncestorType=local:ListenNowPageControl}}"
-                                               FontWeight="{Binding Weight}">
+                                               RenderTransformOrigin="0.5,0.5">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="{DynamicResource Ink2Brush}"/>
+                                                <Setter Property="FontWeight" Value="{Binding Weight}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource Ink3Brush}"/>
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Active}" Value="True">
-                                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
                                                     </DataTrigger>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding Active}" Value="True"/>
+                                                            <Condition Binding="{Binding IsNoTime}" Value="False"/>
+                                                        </MultiDataTrigger.Conditions>
+                                                        <MultiDataTrigger.Setters>
+                                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                        </MultiDataTrigger.Setters>
+                                                    </MultiDataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                    <local:LyricLineText x:Name="KaraokeLine" Visibility="Collapsed" FontSize="15"
-                                                         TextWrapping="Wrap" FontWeight="{Binding Weight}"
+                                    <local:LyricLineText x:Name="KaraokeLine" Visibility="Collapsed" FontSize="{Binding StageFontSize}"
+                                                         TextWrapping="Wrap" RenderTransformOrigin="0.5,0.5"
                                                          TextAlignment="{Binding LyricsTextAlignment, RelativeSource={RelativeSource AncestorType=local:ListenNowPageControl}}"
-                                                         Foreground="{DynamicResource Ink2Brush}"
                                                          Active="{Binding Active}"
                                                          Segments="{Binding Segments}"
                                                          ProgressMs="{Binding ProgressMs}"
                                                          LineEndMs="{Binding EndMs}"
                                                          SungBrush="{DynamicResource AccentBrush}"
-                                                         UnsungBrush="{DynamicResource TextMutedBrush}"
-                                                         IdleBrush="{DynamicResource Ink2Brush}"/>
+                                                         UnsungBrush="{DynamicResource Ink3Brush}">
+                                        <local:LyricLineText.Style>
+                                            <Style TargetType="local:LyricLineText">
+                                                <Setter Property="FontWeight" Value="{Binding Weight}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource Ink3Brush}"/>
+                                                <Setter Property="IdleBrush" Value="{DynamicResource Ink3Brush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+                                                        <Setter Property="IdleBrush" Value="{DynamicResource InkBrush}"/>
+                                                    </DataTrigger>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding Active}" Value="True"/>
+                                                            <Condition Binding="{Binding IsNoTime}" Value="False"/>
+                                                        </MultiDataTrigger.Conditions>
+                                                        <MultiDataTrigger.Setters>
+                                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                            <Setter Property="IdleBrush" Value="{DynamicResource AccentBrush}"/>
+                                                        </MultiDataTrigger.Setters>
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </local:LyricLineText.Style>
+                                    </local:LyricLineText>
                                 </Grid>
-                                <TextBlock Text="{Binding Translation}" FontSize="12"
+                                <TextBlock Text="{Binding Translation}" FontSize="13" FontWeight="Medium"
                                            TextAlignment="{Binding LyricsTextAlignment, RelativeSource={RelativeSource AncestorType=local:ListenNowPageControl}}"
-                                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,6,0,0"
                                            TextWrapping="Wrap" Visibility="{Binding TranslationVisibility}"/>
                             </StackPanel>
                             <DataTemplate.Triggers>

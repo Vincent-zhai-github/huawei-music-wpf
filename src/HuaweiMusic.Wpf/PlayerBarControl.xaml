@@ -104,6 +104,8 @@
                 </Grid>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button x:Name="DesktopLyricsButton" Style="{StaticResource PillButtonStyle}" Content="词"
+                        FontWeight="SemiBold" ToolTip="打开桌面歌词" Margin="0,0,8,0" Click="OnDesktopLyricsClick"/>
                 <Grid>
                     <Button x:Name="QualityButton" Style="{StaticResource QualityButtonStyle}" Content="标准"
                             ToolTip="选择音质（立即以当前进度换流）" Click="OnQualityButtonClick"/>

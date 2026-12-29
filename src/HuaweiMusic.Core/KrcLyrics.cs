@@ -67,7 +67,7 @@ public static class KrcParser
 {
     private static readonly Regex LineStamp = new(@"^\[(\d{1,9}),(\d{1,9})\]", RegexOptions.Compiled);
 
-    private static readonly Regex WordMark = new(@"<(\d{1,9}),(\d{1,9}),-?\d{1,3}>", RegexOptions.Compiled);
+    private static readonly Regex WordMark = new(@"<(\d{1,9}),(\d{1,9})(?:,-?\d{1,3})?>", RegexOptions.Compiled);
 
     private static readonly Regex MetaLine = new(@"^\[[A-Za-z]+:.*\]$", RegexOptions.Compiled);
 
@@ -117,7 +117,8 @@ public static class KrcParser
             double? lineDuration = double.TryParse(stamp.Groups[2].Value, out var parsedLineDuration) && parsedLineDuration > 0
                 ? parsedLineDuration
                 : null;
-            var body = line[(stamp.Index + stamp.Length)..];
+            var rawBody = line[(stamp.Index + stamp.Length)..];
+            var (body, translation) = LyricsParser.SplitInlineTranslation(rawBody);
             var segments = WordSegments(body, lineStart);
             var text = segments == null
                 ? body.Trim()
@@ -127,7 +128,7 @@ public static class KrcParser
                 continue;
             }
 
-            lines.Add(new LyricLine(lineStart, text, null, segments, lineDuration));
+            lines.Add(new LyricLine(lineStart, text, translation, segments, lineDuration));
         }
 
         if (lines.Count == 0)

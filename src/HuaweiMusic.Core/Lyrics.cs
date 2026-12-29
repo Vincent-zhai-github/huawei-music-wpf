@@ -89,7 +89,8 @@ public static class LyricsParser
             }
 
             var last = stamps[^1];
-            var body = line[(last.Index + last.Length)..].Trim();
+            var rawBody = line[(last.Index + last.Length)..].Trim();
+            var (body, translation) = SplitInlineTranslation(rawBody);
             var text = StripWordMarks(body).Trim();
             foreach (Match stamp in stamps)
             {
@@ -100,7 +101,7 @@ public static class LyricsParser
                 }
 
                 var segments = ParseWordSegments(body, offset, timeMs);
-                timed.Add(new LyricLine(timeMs, text, null, segments));
+                timed.Add(new LyricLine(timeMs, text, translation, segments));
             }
         }
 
@@ -301,6 +302,24 @@ public static class LyricsParser
         }
 
         return segments.Count > 0 ? segments : null;
+    }
+
+    internal static (string Body, string? Translation) SplitInlineTranslation(string body)
+    {
+        var caret = body.LastIndexOf('^');
+        if (caret <= 0 || caret >= body.Length - 1)
+        {
+            return (body, null);
+        }
+
+        var left = body[..caret].TrimEnd();
+        var right = body[(caret + 1)..].Trim();
+        if (left.Length == 0 || right.Length == 0 || right.Contains('<'))
+        {
+            return (body, null);
+        }
+
+        return (left, right);
     }
 
     private static string StripWordMarks(string body)

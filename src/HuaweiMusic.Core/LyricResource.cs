@@ -8,43 +8,61 @@ public static class LyricResource
 {
     public const int MaxBytes = 512 * 1024;
 
+    public static string? WordByWordLyricAddressFrom(in JsonElement response)
+    {
+        var songInfo = Prop(response, "songInfo");
+        var extra = ExtraOf(response);
+        var songExtra = ExtraOf(songInfo);
+        var candidates = new[]
+        {
+            Prop(ObjectOf(Prop(songInfo, "lyrics")), "wordByWordLyric"),
+            Prop(ObjectOf(Prop(songExtra, "lyrics")), "wordByWordLyric"),
+            Prop(ObjectOf(Prop(response, "lyrics")), "wordByWordLyric"),
+            Prop(ObjectOf(Prop(extra, "lyrics")), "wordByWordLyric"),
+        };
+        return FirstSafeUrl(candidates);
+    }
+
     public static string? LyricAddressFrom(in JsonElement response)
     {
+        var songInfo = Prop(response, "songInfo");
         var extra = ExtraOf(response);
+        var songExtra = ExtraOf(songInfo);
         var candidates = new[]
         {
             Prop(response, "lyricAddress"),
             Prop(response, "lyricAddres"),
+            Prop(songInfo, "lyricAddress"),
+            Prop(songInfo, "lyricAddres"),
             Prop(extra, "lyricAddress"),
             Prop(extra, "lyricAddres"),
-            Prop(Prop(extra, "lyrics"), "lyricAddress"),
-            Prop(Prop(extra, "lyrics"), "lineByLineLyric"),
-            Prop(Prop(response, "lyrics"), "lineByLineLyric"),
+            Prop(songExtra, "lyricAddress"),
+            Prop(songExtra, "lyricAddres"),
+            Prop(ObjectOf(Prop(songInfo, "lyrics")), "lyricAddress"),
+            Prop(ObjectOf(Prop(songInfo, "lyrics")), "lineByLineLyric"),
+            Prop(ObjectOf(Prop(songExtra, "lyrics")), "lyricAddress"),
+            Prop(ObjectOf(Prop(songExtra, "lyrics")), "lineByLineLyric"),
+            Prop(ObjectOf(Prop(extra, "lyrics")), "lyricAddress"),
+            Prop(ObjectOf(Prop(extra, "lyrics")), "lineByLineLyric"),
+            Prop(ObjectOf(Prop(response, "lyrics")), "lyricAddress"),
+            Prop(ObjectOf(Prop(response, "lyrics")), "lineByLineLyric"),
         };
-        foreach (var value in candidates)
-        {
-            if (value.ValueKind != JsonValueKind.String)
-            {
-                continue;
-            }
-
-            var text = value.GetString();
-            if (text != null && SafeMediaUrl.IsSafeResourceUrl(text))
-            {
-                return text;
-            }
-        }
-
-        return null;
+        return FirstSafeUrl(candidates);
     }
 
     public static string? InlineLyricsFrom(in JsonElement response)
     {
+        var songInfo = Prop(response, "songInfo");
         var extra = ExtraOf(response);
+        var songExtra = ExtraOf(songInfo);
         var candidates = new[]
         {
             Prop(extra, "lyrics"),
             Prop(extra, "Lyrics"),
+            Prop(songExtra, "lyrics"),
+            Prop(songExtra, "Lyrics"),
+            Prop(songInfo, "lyrics"),
+            Prop(songInfo, "Lyrics"),
             Prop(response, "lyrics"),
             Prop(response, "Lyrics"),
         };
@@ -98,18 +116,54 @@ public static class LyricResource
         }
     }
 
+    private static string? FirstSafeUrl(ReadOnlySpan<JsonElement> candidates)
+    {
+        foreach (var value in candidates)
+        {
+            if (value.ValueKind != JsonValueKind.String)
+            {
+                continue;
+            }
+
+            var text = value.GetString();
+            if (text != null && SafeMediaUrl.IsSafeResourceUrl(text))
+            {
+                return text;
+            }
+        }
+
+        return null;
+    }
+
     private static JsonElement ExtraOf(in JsonElement response)
     {
-        var element = Prop(response, "contentExInfo");
-        if (element.ValueKind != JsonValueKind.String)
+        return ObjectOf(Prop(response, "contentExInfo"));
+    }
+
+    private static JsonElement ObjectOf(in JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
         {
             return element;
         }
 
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            return default;
+        }
+
+        var raw = element.GetString();
+        if (string.IsNullOrWhiteSpace(raw) || !raw.TrimStart().StartsWith('{'))
+        {
+            return default;
+        }
+
         try
         {
-            using var document = JsonDocument.Parse(element.GetString() ?? string.Empty);
-            return document.RootElement.Clone();
+            using var document = JsonDocument.Parse(raw);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                ? document.RootElement.Clone()
+                : default;
         }
         catch (JsonException)
         {

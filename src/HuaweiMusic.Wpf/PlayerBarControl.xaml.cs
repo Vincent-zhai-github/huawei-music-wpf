@@ -76,6 +76,8 @@ public partial class PlayerBarControl : UserControl
 
     public event Action? QueueToggleRequested;
 
+    public event Action? DesktopLyricsToggleRequested;
+
     public event Action? StageRequested;
 
     public event Action<bool>? FavoriteToggleRequested;
@@ -93,6 +95,12 @@ public partial class PlayerBarControl : UserControl
     public void SetQueueVisible(bool visible)
     {
         QueueButton.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public void SetDesktopLyricsEnabled(bool enabled)
+    {
+        DesktopLyricsButton.Tag = enabled ? "active" : null;
+        DesktopLyricsButton.ToolTip = enabled ? "关闭桌面歌词" : "打开桌面歌词";
     }
 
     public void SetFault(bool hasFault)
@@ -180,6 +188,7 @@ public partial class PlayerBarControl : UserControl
             PositionSlider.IsEnabled = duration > 0;
 
             UpdateQualityMenu(snapshot.Track, snapshot.ActualQuality ?? settings.Quality);
+            SetDesktopLyricsEnabled(settings.DesktopLyrics.Enabled);
 
             QueueButton.Content = $"队列 {snapshot.Queue.Count}";
             QueueButton.IsEnabled = snapshot.Queue.Count > 0;
@@ -400,6 +409,11 @@ public partial class PlayerBarControl : UserControl
     private void OnQueueClick(object sender, RoutedEventArgs e)
     {
         QueueToggleRequested?.Invoke();
+    }
+
+    private void OnDesktopLyricsClick(object sender, RoutedEventArgs e)
+    {
+        DesktopLyricsToggleRequested?.Invoke();
     }
 
     private void OnStageClick(object sender, RoutedEventArgs e)

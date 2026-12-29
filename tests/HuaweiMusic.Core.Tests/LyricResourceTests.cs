@@ -28,6 +28,28 @@ public sealed class LyricResourceTests
                 Json("""{"contentExInfo":{"lyrics":{"lineByLineLyric":"https://cdn.dbankcdn.cn/b.lrc"}}}""")));
     }
 
+    [Fact]
+    public void SongInfoNestedJsonLyricsExposeBothLineAndWordByWordAddresses()
+    {
+        var lyricsJson = JsonSerializer.Serialize(new
+        {
+            lineByLineLyric = "https://music-pics-drcn.dbankcdn.cn/a/b.lrc",
+            wordByWordLyric = "https://music-pics-drcn.dbankcdn.cn/a/b.hmrc",
+        });
+        var payload = Json(JsonSerializer.Serialize(new { songInfo = new { lyrics = lyricsJson } }));
+
+        Assert.Equal("https://music-pics-drcn.dbankcdn.cn/a/b.lrc", LyricResource.LyricAddressFrom(payload));
+        Assert.Equal("https://music-pics-drcn.dbankcdn.cn/a/b.hmrc", LyricResource.WordByWordLyricAddressFrom(payload));
+        Assert.Null(LyricResource.InlineLyricsFrom(payload));
+
+        var withDirectAddress = Json("""{"songInfo":{"lyricAddress":"https://lyric.tingmall.com/lyric/1.lrc"}}""");
+        Assert.Equal("https://lyric.tingmall.com/lyric/1.lrc", LyricResource.LyricAddressFrom(withDirectAddress));
+
+        var unsafeWord = JsonSerializer.Serialize(new { wordByWordLyric = "http://evil.test/a.hmrc" });
+        Assert.Null(LyricResource.WordByWordLyricAddressFrom(
+            Json(JsonSerializer.Serialize(new { songInfo = new { lyrics = unsafeWord } }))));
+    }
+
     [Theory]
     [InlineData("http://cdn.dbankcdn.cn/lrc/1.lrc")]
     [InlineData("https://dbankcdn.cn/lrc/1.lrc.evil.test/a.lrc")]

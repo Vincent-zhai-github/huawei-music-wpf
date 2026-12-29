@@ -319,6 +319,7 @@ public partial class MainWindow : Window
     private void ApplySettings(AppSettings settings)
     {
         _desktopLyrics?.Apply(settings.DesktopLyrics);
+        PlayerBar.SetDesktopLyricsEnabled(settings.DesktopLyrics.Enabled);
         _shortcuts?.Apply(settings.Shortcuts);
         ApplyStartup(settings.LaunchOnStartup);
         UpdateTaskbarPlayer();
@@ -373,6 +374,7 @@ public partial class MainWindow : Window
 
             var settings = AppServices.Settings.Current;
             _desktopLyrics?.Apply(settings.DesktopLyrics);
+            PlayerBar.SetDesktopLyricsEnabled(settings.DesktopLyrics.Enabled);
             _shortcuts?.Apply(settings.Shortcuts);
             ApplyStartup(settings.LaunchOnStartup);
             UpdateTaskbarPlayer();
@@ -385,7 +387,12 @@ public partial class MainWindow : Window
 
             if (LyricsSurfaceOpen)
             {
-                EnsureLyricsForSnapshot(_snapshot ?? AppServices.Playback.Snapshot());
+                var snapshot = _snapshot ?? AppServices.Playback.Snapshot();
+                EnsureLyricsForSnapshot(snapshot);
+                if (settings.DesktopLyrics.Enabled)
+                {
+                    PushDesktopLyrics(Ctx.Lyrics, snapshot);
+                }
             }
         });
     }
@@ -559,6 +566,7 @@ public partial class MainWindow : Window
         PlayerBar.ModeSelected += mode => _ = AppServices.Playback.SetPlaybackModeAsync(mode);
         PlayerBar.VolumeRequested += value => _ = AppServices.Playback.SetVolumeAsync(value);
         PlayerBar.QueueToggleRequested += ToggleQueue;
+        PlayerBar.DesktopLyricsToggleRequested += ToggleDesktopLyrics;
         PlayerBar.StageRequested += OpenStage;
         PlayerBar.MuteRequested += () => _ = AppServices.Playback.ToggleMuteAsync();
         PlayerBar.RetryRequested += () => AppServices.Playback.RetryCurrent();
@@ -752,6 +760,14 @@ public partial class MainWindow : Window
 
         _lyricsTrackId = track.Id;
         _ = Ctx.EnsureLyricsAsync(track);
+    }
+
+    private void ToggleDesktopLyrics()
+    {
+        var enabled = !AppServices.Settings.Current.DesktopLyrics.Enabled;
+        _ = AppServices.Settings.UpdateAsync(s => s.DesktopLyrics.Enabled == enabled
+            ? s
+            : s with { DesktopLyrics = s.DesktopLyrics with { Enabled = enabled } });
     }
 
     private void ToggleLyricsPanel()

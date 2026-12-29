@@ -479,9 +479,6 @@ public class MusicClientTests
         Assert.Equal(1, body.GetProperty("rcmScenario").GetInt32());
         Assert.Equal(1, body.GetProperty("scenario").GetInt32());
         Assert.Equal(1, body.GetProperty("termType").GetInt32());
-
-        await client.DailyRecommend(MusicClient.DailyRecommendVersion15);
-        Assert.Equal("15.0.0.300", captured[1].ClientVersion);
     }
 
     [Fact]

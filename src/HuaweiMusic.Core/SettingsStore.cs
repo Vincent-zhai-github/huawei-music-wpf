@@ -119,7 +119,6 @@ public sealed record AppSettings(
     AudioOutputSettings AudioOutput,
     bool LaunchOnStartup,
     UpdateSettings Update,
-    string DailyRecommendClientVersion = MusicClient.DailyRecommendVersion12,
     LyricsAlignment ListenNowLyricsAlignment = LyricsAlignment.Left);
 
 public static class SettingsStore
@@ -264,17 +263,6 @@ public static class SettingsStore
             && updateElement.ValueKind == JsonValueKind.Object)
         {
             next = next with { Update = SanitizeUpdate(updateElement, next.Update) };
-        }
-
-        if (element.TryGetProperty("dailyRecommendClientVersion", out var dailyVersionElement)
-            && dailyVersionElement.ValueKind == JsonValueKind.String)
-        {
-            var raw = dailyVersionElement.GetString()?.Trim();
-            if (string.Equals(raw, MusicClient.DailyRecommendVersion12, StringComparison.Ordinal)
-                || string.Equals(raw, MusicClient.DailyRecommendVersion15, StringComparison.Ordinal))
-            {
-                next = next with { DailyRecommendClientVersion = raw! };
-            }
         }
 
         if (element.TryGetProperty("listenNowLyricsAlignment", out var alignElement)

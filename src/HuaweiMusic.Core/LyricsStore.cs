@@ -158,7 +158,21 @@ public static class LyricsStore
                         }
                     }
 
-                    list.Add(new LyricSegment(segmentTime, Truncate(segmentTextElement.GetString() ?? string.Empty, MaxLineText)));
+                    double? segmentDuration = null;
+                    if (segmentElement.TryGetProperty("durationMs", out var segmentDurationElement)
+                        && segmentDurationElement.ValueKind == JsonValueKind.Number)
+                    {
+                        var segmentDurationValue = segmentDurationElement.GetDouble();
+                        if (double.IsFinite(segmentDurationValue) && segmentDurationValue > 0)
+                        {
+                            segmentDuration = segmentDurationValue;
+                        }
+                    }
+
+                    list.Add(new LyricSegment(
+                        segmentTime,
+                        Truncate(segmentTextElement.GetString() ?? string.Empty, MaxLineText),
+                        segmentDuration));
                 }
 
                 if (list.Count > 0)
@@ -167,7 +181,18 @@ public static class LyricsStore
                 }
             }
 
-            lines.Add(new LyricLine(timeMs, text, translation, segments));
+            double? lineDuration = null;
+            if (lineElement.TryGetProperty("durationMs", out var lineDurationElement)
+                && lineDurationElement.ValueKind == JsonValueKind.Number)
+            {
+                var lineDurationValue = lineDurationElement.GetDouble();
+                if (double.IsFinite(lineDurationValue) && lineDurationValue > 0)
+                {
+                    lineDuration = lineDurationValue;
+                }
+            }
+
+            lines.Add(new LyricLine(timeMs, text, translation, segments, lineDuration));
         }
 
         if (lines.Count == 0)

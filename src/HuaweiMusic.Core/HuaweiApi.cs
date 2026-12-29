@@ -150,11 +150,10 @@ public static class HuaweiApi
     }
 
     public static async Task<DailyRecommendPage> DailyRecommendAsync(
-        MusicSession session, string? clientVersion = null, HttpFetch? fetch = null,
-        CancellationToken cancellationToken = default)
+        MusicSession session, HttpFetch? fetch = null, CancellationToken cancellationToken = default)
     {
         var response = await new MusicClient(session, fetch)
-            .DailyRecommend(clientVersion, cancellationToken).ConfigureAwait(false);
+            .DailyRecommend(cancellationToken).ConfigureAwait(false);
         return Library.DailyRecommendFrom(response);
     }
 

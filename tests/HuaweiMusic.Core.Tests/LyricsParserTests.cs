@@ -88,6 +88,16 @@ public sealed class LyricsParserTests
     }
 
     [Fact]
+    public void InlineCaretSeparatesOriginalTextAndTranslation()
+    {
+        var result = Parse("[00:00.81]And I'll be waiting in the shadow of the sun ^我会在太阳的阴影里等候");
+        var line = Assert.Single(result.Lines);
+        Assert.Equal(810, line.TimeMs);
+        Assert.Equal("And I'll be waiting in the shadow of the sun", line.Text);
+        Assert.Equal("我会在太阳的阴影里等候", line.Translation);
+    }
+
+    [Fact]
     public void IdenticalDuplicateStampsAreDroppedInsteadOfFakedAsATranslation()
     {
         var result = Parse("[00:05.00]副歌\n[00:05.00]副歌");

@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using HuaweiMusic.Core;
 
@@ -29,7 +31,6 @@ public partial class ListenNowPageControl : PageControl
     private readonly List<string> _canceledIds = new();
     private readonly List<string> _dislikedIds = new();
     private readonly ObservableCollection<LyricRowItem> _lyricRows = new();
-    private readonly DispatcherTimer _lyricTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
 
     private IReadOnlyList<Track> _cachedFmTracks = Array.Empty<Track>();
     private int _cachedFmIndex;
@@ -40,19 +41,40 @@ public partial class ListenNowPageControl : PageControl
     public bool IsFmActive => _fmActive;
 
     public event Action<bool>? FmActiveChanged;
+
     private LyricsViewState? _lyricsState;
     private string? _lyricsDocTrackId;
     private LyricsDoc? _lyricsDocRef;
     private int _activeLyricIndex = -1;
+    private int _centeredLyricIndex = -1;
+    private bool _followingLyrics = true;
+    private bool _karaokeRunning;
     private bool _suppressLyricSelect;
-    private ScrollViewer? _lyricsScroll;
 
     public ListenNowPageControl()
     {
         InitializeComponent();
         LyricsList.ItemsSource = _lyricRows;
-        _lyricTimer.Tick += (_, _) => UpdateLyricHighlight();
-        IsVisibleChanged += (_, _) => SyncLyricTimer();
+        IsVisibleChanged += (_, _) => OnVisibilityChanged();
+    }
+
+    private void OnVisibilityChanged()
+    {
+        if (IsVisible && Ctx != null)
+        {
+            var snapshot = Ctx.Playback.Snapshot();
+            if (snapshot.IsPrivateFm)
+            {
+                RenderSnapshot(snapshot);
+                RenderLyrics(Ctx.Lyrics, snapshot);
+            }
+            else if (_cachedFmTracks.Count > 0)
+            {
+                RenderCachedFmTrack();
+            }
+        }
+
+        SyncKaraokeLoop();
     }
 
     protected override void OnAttached()
@@ -93,7 +115,7 @@ public partial class ListenNowPageControl : PageControl
             CacheFmState(snapshot);
             RenderSnapshot(snapshot);
             RenderLyrics(Ctx.Lyrics, snapshot);
-            SyncLyricTimer();
+            SyncKaraokeLoop();
             CheckPrefetch(snapshot);
             return;
         }
@@ -128,8 +150,10 @@ public partial class ListenNowPageControl : PageControl
         _lyricsDocTrackId = null;
         _lyricsDocRef = null;
         _activeLyricIndex = -1;
+        _centeredLyricIndex = -1;
+        _followingLyrics = true;
         _lyricRows.Clear();
-        _lyricTimer.Stop();
+        StopKaraoke();
         Cover.SourceUrl = null;
         TrackTitleText.Text = "现在就听";
         TrackArtistText.Text = "个性化私人漫游";
@@ -206,7 +230,7 @@ public partial class ListenNowPageControl : PageControl
             var snapshot = Ctx.Playback.Snapshot();
             RenderSnapshot(snapshot);
             RenderLyrics(Ctx.Lyrics, snapshot);
-            SyncLyricTimer();
+            SyncKaraokeLoop();
         }
         finally
         {
@@ -372,7 +396,7 @@ public partial class ListenNowPageControl : PageControl
                     RenderCachedFmTrack();
                 }
 
-                SyncLyricTimer();
+                SyncKaraokeLoop();
             }
         });
     }
@@ -531,18 +555,31 @@ public partial class ListenNowPageControl : PageControl
 
         if (_lyricsDocTrackId != track.Id || !ReferenceEquals(_lyricsDocRef, doc))
         {
+            _suppressLyricSelect = true;
+            try
+            {
+                _lyricRows.Clear();
+                for (var i = 0; i < doc.Lines.Count; i++)
+                {
+                    _lyricRows.Add(new LyricRowItem(doc.Lines[i], stage: true, LyricsParser.LineEndMs(doc.Lines, i)));
+                }
+            }
+            finally
+            {
+                _suppressLyricSelect = false;
+            }
+
             _lyricsDocTrackId = track.Id;
             _lyricsDocRef = doc;
             _activeLyricIndex = -1;
-            _lyricRows.Clear();
-            for (var i = 0; i < doc.Lines.Count; i++)
-            {
-                _lyricRows.Add(new LyricRowItem(doc.Lines[i], stage: false, LyricsParser.LineEndMs(doc.Lines, i)));
-            }
+            _centeredLyricIndex = -1;
+            _followingLyrics = true;
         }
 
         LyricsEmptyText.Visibility = Visibility.Collapsed;
+        LyricsList.Visibility = Visibility.Visible;
         UpdateLyricHighlight();
+        SyncKaraokeLoop();
     }
 
     private void ClearLyrics(string message)
@@ -550,93 +587,169 @@ public partial class ListenNowPageControl : PageControl
         _lyricsDocTrackId = null;
         _lyricsDocRef = null;
         _activeLyricIndex = -1;
+        _centeredLyricIndex = -1;
+        _followingLyrics = true;
         _lyricRows.Clear();
+        StopKaraoke();
+        LyricsList.Visibility = Visibility.Collapsed;
         LyricsEmptyText.Text = message;
         LyricsEmptyText.Visibility = Visibility.Visible;
     }
 
-    private void SyncLyricTimer()
+    private void SyncKaraokeLoop()
     {
-        var playing = IsVisible && Ctx?.Playback.Snapshot().Playing == true;
-        if (playing)
+        var snapshot = Ctx?.Playback.Snapshot();
+        var shouldRun = IsVisible
+            && snapshot is { IsPrivateFm: true, Playing: true, Buffering: false }
+            && _lyricsDocRef is { Synced: true }
+            && _lyricRows.Count > 0;
+        if (shouldRun)
         {
-            if (!_lyricTimer.IsEnabled)
-            {
-                _lyricTimer.Start();
-            }
+            StartKaraoke();
         }
-        else if (_lyricTimer.IsEnabled)
+        else
         {
-            _lyricTimer.Stop();
+            StopKaraoke();
         }
     }
 
-    private void UpdateLyricHighlight()
+    private void StartKaraoke()
     {
-        if (Ctx == null || _lyricsState is not { Doc: { Synced: true } doc } || _lyricRows.Count == 0)
+        if (_karaokeRunning)
         {
             return;
         }
 
-        var timeMs = (Ctx.Playback.SamplePosition() + _lyricsState.OffsetSeconds) * 1000;
+        _karaokeRunning = true;
+        CompositionTarget.Rendering += OnKaraokeRendering;
+    }
+
+    private void StopKaraoke()
+    {
+        if (!_karaokeRunning)
+        {
+            return;
+        }
+
+        _karaokeRunning = false;
+        CompositionTarget.Rendering -= OnKaraokeRendering;
+    }
+
+    private void OnKaraokeRendering(object? sender, EventArgs e)
+    {
+        if (!IsVisible || Ctx == null)
+        {
+            StopKaraoke();
+            return;
+        }
+
+        UpdateLyricHighlight();
+    }
+
+    private void UpdateLyricHighlight()
+    {
+        if (Ctx == null || _lyricsDocRef is not { Synced: true } doc || _lyricRows.Count == 0)
+        {
+            StopKaraoke();
+            return;
+        }
+
+        var offsetSeconds = _lyricsState?.OffsetSeconds ?? 0;
+        var timeMs = (Ctx.Playback.SamplePosition() + offsetSeconds) * 1000;
         var nextIndex = LyricsParser.ActiveIndex(doc.Lines, timeMs);
+        if (nextIndex >= _lyricRows.Count)
+        {
+            nextIndex = _lyricRows.Count - 1;
+        }
+
         if (nextIndex != _activeLyricIndex)
         {
-            if (_activeLyricIndex >= 0 && _activeLyricIndex < _lyricRows.Count)
+            var animateRow = _activeLyricIndex >= 0 && nextIndex >= 0;
+            for (var index = 0; index < _lyricRows.Count; index++)
             {
-                _lyricRows[_activeLyricIndex].SetActive(false);
+                _lyricRows[index].SetActive(index == nextIndex);
             }
 
             _activeLyricIndex = nextIndex;
-            if (_activeLyricIndex >= 0 && _activeLyricIndex < _lyricRows.Count)
+            if (animateRow)
             {
-                _lyricRows[_activeLyricIndex].SetActive(true);
-                ScrollLyricToCenter(_activeLyricIndex);
+                AnimateActiveRow(nextIndex);
+            }
+        }
+
+        if (_followingLyrics && nextIndex >= 0 && nextIndex < _lyricRows.Count && nextIndex != _centeredLyricIndex)
+        {
+            var item = _lyricRows[nextIndex];
+            if (!ReferenceEquals(LyricsList.SelectedItem, item))
+            {
+                _suppressLyricSelect = true;
+                try
+                {
+                    LyricsList.SelectedItem = item;
+                }
+                finally
+                {
+                    _suppressLyricSelect = false;
+                }
+            }
+
+            LyricsList.UpdateLayout();
+            var animate = _centeredLyricIndex >= 0;
+            if (LyricScroll.CenterRow(LyricsList, nextIndex, animate))
+            {
+                _centeredLyricIndex = nextIndex;
+            }
+            else
+            {
+                var capturedDoc = doc;
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+                {
+                    if (!ReferenceEquals(_lyricsDocRef, capturedDoc) || nextIndex >= _lyricRows.Count)
+                    {
+                        return;
+                    }
+
+                    LyricsList.UpdateLayout();
+                    if (_followingLyrics && LyricScroll.CenterRow(LyricsList, nextIndex, animate: false))
+                    {
+                        _centeredLyricIndex = nextIndex;
+                    }
+                });
             }
         }
 
         if (_activeLyricIndex >= 0 && _activeLyricIndex < _lyricRows.Count)
         {
-            _lyricRows[_activeLyricIndex].ProgressMs = timeMs;
+            var row = _lyricRows[_activeLyricIndex];
+            row.ProgressMs = row.HasSegments ? timeMs : -1;
         }
     }
 
-    private void ScrollLyricToCenter(int index)
+    private void AnimateActiveRow(int index)
     {
-        if (LyricsList.ItemContainerGenerator.ContainerFromIndex(index) is not FrameworkElement item)
+        if (LyricsList.ItemContainerGenerator.ContainerFromIndex(index) is not FrameworkElement container)
         {
             return;
         }
 
-        _lyricsScroll ??= FindScrollViewer(LyricsList);
-        if (_lyricsScroll == null || _lyricsScroll.ViewportHeight <= 0)
+        var originX = LyricsTextAlignment == TextAlignment.Center ? 0.5 : 0.0;
+        if (container.RenderTransform is not ScaleTransform scale || scale.IsFrozen)
         {
-            return;
+            scale = new ScaleTransform(1, 1);
+            container.RenderTransform = scale;
         }
 
-        var transform = item.TransformToAncestor(LyricsList);
-        var top = transform.Transform(new Point(0, 0)).Y;
-        var target = _lyricsScroll.VerticalOffset + top - (_lyricsScroll.ViewportHeight - item.ActualHeight) / 2;
-        _lyricsScroll.ScrollToVerticalOffset(Math.Max(0, target));
+        container.RenderTransformOrigin = new Point(originX, 0.5);
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var scaleDuration = TimeSpan.FromMilliseconds(300);
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.76, 1.0, scaleDuration) { EasingFunction = ease });
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.76, 1.0, scaleDuration) { EasingFunction = ease });
+        container.BeginAnimation(OpacityProperty, new DoubleAnimation(0.55, 1.0, TimeSpan.FromMilliseconds(260)) { EasingFunction = ease });
     }
 
-    private static ScrollViewer? FindScrollViewer(DependencyObject root)
+    private void OnLyricsWheel(object sender, MouseWheelEventArgs e)
     {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            if (child is ScrollViewer viewer)
-            {
-                return viewer;
-            }
-
-            if (FindScrollViewer(child) is { } nested)
-            {
-                return nested;
-            }
-        }
-
-        return null;
+        _followingLyrics = false;
     }
 
     private void CacheFmState(PlaybackSnapshot snapshot)
@@ -888,6 +1001,8 @@ public partial class ListenNowPageControl : PageControl
         _suppressLyricSelect = true;
         LyricsList.SelectedIndex = -1;
         _suppressLyricSelect = false;
+        _followingLyrics = true;
+        _centeredLyricIndex = -1;
         if (row.TimeMs is { } timeMs && _lyricsState != null)
         {
             Ctx.Playback.Seek(Math.Max(0, timeMs / 1000.0 - _lyricsState.OffsetSeconds));

@@ -117,6 +117,26 @@ public sealed class KrcLyricsTests
     }
 
     [Fact]
+    public void HuaweiHmrcTwoParamWordMarksAndInlineCaretTranslationAreParsed()
+    {
+        var doc = KrcParser.Parse(
+            "[780,3060]<0,220>And<220,300> I'll<520,220> be<740,340> waiting ^我会在太阳的阴影里等候");
+        var line = Assert.Single(doc.Lines);
+        Assert.True(doc.Synced);
+        Assert.Equal(780, line.TimeMs);
+        Assert.Equal(3060, line.DurationMs);
+        Assert.Equal("And I'll be waiting", line.Text);
+        Assert.Equal("我会在太阳的阴影里等候", line.Translation);
+        Assert.Equal(4, line.Segments!.Count);
+        Assert.Equal(780, line.Segments[0].TimeMs);
+        Assert.Equal(220, line.Segments[0].DurationMs);
+        Assert.Equal("And", line.Segments[0].Text);
+        Assert.Equal(1520, line.Segments[3].TimeMs);
+        Assert.Equal(340, line.Segments[3].DurationMs);
+        Assert.Equal(" waiting", line.Segments[3].Text);
+    }
+
+    [Fact]
     public void EmptyOrMetadataOnlyInputYieldsNoLyrics()
     {
         Assert.Empty(KrcParser.Parse(null).Lines);

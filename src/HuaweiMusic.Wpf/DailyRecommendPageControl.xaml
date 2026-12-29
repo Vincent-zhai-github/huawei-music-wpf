@@ -41,9 +41,7 @@
                     <Button x:Name="PlayAllButton" Content="播放全部" Style="{StaticResource PrimaryButton}"
                             Margin="0,0,8,0" Visibility="Collapsed" Click="OnPlayAllClick"/>
                     <Button x:Name="RefreshButton" Content="刷新" Style="{StaticResource GhostButton}"
-                            Margin="0,0,8,0" Click="OnRefreshClick"/>
-                    <Button x:Name="VersionToggleButton" Content="版本：12.11.30.300" Style="{StaticResource GhostButton}"
-                            Margin="0" Click="OnVersionToggleClick"/>
+                            Margin="0" Click="OnRefreshClick"/>
                 </StackPanel>
             </StackPanel>
         </Grid>

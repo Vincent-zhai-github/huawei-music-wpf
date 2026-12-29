@@ -31,6 +31,14 @@ public sealed class PlaybackService : IDisposable
     private readonly string _dataDirectory;
     private const int ThumbnailMaxBytes = 2_000_000;
     private readonly HttpClient _coverHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
+    private readonly HttpClient _streamHttp = new(new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(15),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+    })
+    {
+        Timeout = Timeout.InfiniteTimeSpan,
+    };
     private readonly MediaPlayer _player = new();
     private readonly AppSettingsController _settingsController;
     private readonly AudioOutputService _audioOutput;
@@ -70,6 +78,13 @@ public sealed class PlaybackService : IDisposable
     private double _sampledRawPos = double.NaN;
     private long _sampledAtTicks;
     private double _lastSampledReturn = double.NaN;
+    private readonly object _seekDriftGate = new();
+    private FlacHttpRandomAccessStream? _activeFlacStream;
+    private int _seekEpoch;
+    private double _positionDriftSeconds;
+    private double _seekTargetSeconds;
+    private double _seekDetectedFrameSeconds = double.NaN;
+    private double _seekCompletedReportedSeconds = double.NaN;
     private bool _historyReported;
 
     private long _lastSaveAt = Environment.TickCount64;
@@ -110,6 +125,7 @@ public sealed class PlaybackService : IDisposable
         _player.MediaEnded += OnMediaEnded;
         _player.MediaFailed += OnMediaFailed;
         _player.CurrentStateChanged += OnCurrentStateChanged;
+        _player.PlaybackSession.SeekCompleted += OnSeekCompleted;
         var controls = _player.SystemMediaTransportControls;
         controls.IsEnabled = true;
         controls.IsPlayEnabled = true;
@@ -155,7 +171,7 @@ public sealed class PlaybackService : IDisposable
 
         try
         {
-            var raw = _player.Position.TotalSeconds;
+            var raw = ApplyPositionDrift(_player.Position.TotalSeconds);
             if (!_isPlaying || _isBuffering)
             {
                 _sampledRawPos = double.NaN;
@@ -543,6 +559,8 @@ public sealed class PlaybackService : IDisposable
             _historyReported = false;
             _player.Pause();
             _player.Source = null;
+            DetachActiveFlacStream();
+            ResetSeekDrift();
             await SaveQueueAsync().ConfigureAwait(false);
             MessagePosted?.Invoke("已移除正在播放的歌曲，队列已空，播放停止。");
             Emit(false, false);
@@ -608,6 +626,7 @@ public sealed class PlaybackService : IDisposable
         }
 
         var target = Math.Max(0, Math.Min(seconds, _lastKnownDuration));
+        ArmSeekDriftCalibration(target);
         _player.Position = TimeSpan.FromSeconds(target);
         _lastListenAt = target;
         _lastKnownPosition = target;
@@ -631,7 +650,7 @@ public sealed class PlaybackService : IDisposable
         double position;
         try
         {
-            position = _player.Position.TotalSeconds;
+            position = ApplyPositionDrift(_player.Position.TotalSeconds);
         }
         catch
         {
@@ -816,6 +835,8 @@ public sealed class PlaybackService : IDisposable
         SetFault(false);
         _player.Pause();
         _player.Source = null;
+        DetachActiveFlacStream();
+        ResetSeekDrift();
         try
         {
             await QueueStore.ClearAsync(_dataDirectory).ConfigureAwait(false);
@@ -844,7 +865,17 @@ public sealed class PlaybackService : IDisposable
 
         _disposed = true;
         CancelPendingSave();
+        try
+        {
+            _player.PlaybackSession.SeekCompleted -= OnSeekCompleted;
+        }
+        catch
+        {
+        }
+
+        DetachActiveFlacStream();
         _coverHttp.Dispose();
+        _streamHttp.Dispose();
         _audioOutput.Dispose();
         _player.Dispose();
     }
@@ -898,6 +929,8 @@ public sealed class PlaybackService : IDisposable
         _lastKnownDuration = 0;
         _player.Pause();
         _player.Source = null;
+        DetachActiveFlacStream();
+        ResetSeekDrift();
         _cursor = nextCursor;
         Emit(false, true);
         var available = (track.Qualities ?? Array.Empty<TrackQualityInfo>())
@@ -972,11 +1005,22 @@ public sealed class PlaybackService : IDisposable
 
         var resolvedHost = Uri.TryCreate(playback.Url, UriKind.Absolute, out var resolvedUri) ? resolvedUri.Host : "-";
         Log($"resolved gen={generation} track={track.Id} quality={playback.ActualQuality} type={playback.ContentType ?? "-"} host={resolvedHost} duration={(playback.DurationSeconds is { } d ? d.ToString("0.0") : "-")}");
-        var item = await CreatePlaybackItemAsync(playback.Url, track).ConfigureAwait(false);
+        var (item, flacStream) = await CreatePlaybackItemAsync(
+            playback.Url,
+            track,
+            playback.ActualQuality ?? _effectiveQuality).ConfigureAwait(false);
         if (generation != _generation || _disposed)
         {
+            flacStream?.Dispose();
             item.Source.Dispose();
             return;
+        }
+
+        if (flacStream != null)
+        {
+            flacStream.SeekFrameDetected += OnFlacSeekFrameDetected;
+            _activeFlacStream = flacStream;
+            Log($"flac seek stream attached gen={generation} track={track.Id} dur={flacStream.StreamInfo.DurationSeconds:0.00}");
         }
 
         _activePlayback = playback;
@@ -1027,11 +1071,10 @@ public sealed class PlaybackService : IDisposable
         _pendingSeek = null;
         _usedInitialSeek = true;
         var target = Math.Min(seek, Math.Max(0, duration - 0.5));
+        ArmSeekDriftCalibration(target);
         sender.Position = TimeSpan.FromSeconds(target);
         _lastKnownPosition = target;
         _lastListenAt = target;
-        _sampledRawPos = double.NaN;
-        _lastSampledReturn = double.NaN;
         ClearPendingSeekMute();
     }
 
@@ -1045,7 +1088,10 @@ public sealed class PlaybackService : IDisposable
         }
 
         var totalSeconds = sender.NaturalDuration.TotalSeconds;
-        var durationSeconds = double.IsFinite(totalSeconds) && totalSeconds > 0 ? totalSeconds : 0;
+        var flacDuration = _activeFlacStream?.StreamInfo.DurationSeconds ?? 0;
+        var durationSeconds = flacDuration > 0
+            ? flacDuration
+            : double.IsFinite(totalSeconds) && totalSeconds > 0 ? totalSeconds : 0;
         _lastKnownDuration = durationSeconds;
         Log($"opened track={TrackAt(_cursor)?.Id} duration={durationSeconds:0.0}");
         _consecutiveFailures = 0;
@@ -1075,6 +1121,8 @@ public sealed class PlaybackService : IDisposable
         ReportPlayback();
         _activeSource = null;
         _startMessagePending = false;
+        DetachActiveFlacStream();
+        ResetSeekDrift();
         var step = QueueMath.OnEndedAction(_cursor, _order.Count, _settingsController.Current.RepeatMode);
         Log($"ended cursor={_cursor} order={_order.Count} repeat={_settingsController.Current.RepeatMode} stopped={step.Stopped} next={step.Cursor}");
         if (!step.Stopped)
@@ -1100,7 +1148,7 @@ public sealed class PlaybackService : IDisposable
         double position = 0;
         try
         {
-            position = sender.Position.TotalSeconds;
+            position = ApplyPositionDrift(sender.Position.TotalSeconds);
         }
         catch
         {
@@ -1117,6 +1165,8 @@ public sealed class PlaybackService : IDisposable
         _activePlayback = null;
         _startMessagePending = false;
         _lastKnownDuration = 0;
+        DetachActiveFlacStream();
+        ResetSeekDrift();
         Emit(false, false);
         var cursor = _cursor;
         var lower = Qualities.LowerQuality(_effectiveQuality, _availableQualities);
@@ -1523,9 +1573,20 @@ public sealed class PlaybackService : IDisposable
         return saved;
     }
 
-    private async Task<MediaPlaybackItem> CreatePlaybackItemAsync(string url, Track track)
+    private async Task<(MediaPlaybackItem Item, FlacHttpRandomAccessStream? FlacStream)> CreatePlaybackItemAsync(
+        string url,
+        Track track,
+        Quality? actualQuality)
     {
-        var source = MediaSource.CreateFromUri(new Uri(url));
+        FlacHttpRandomAccessStream? flacStream = null;
+        if (actualQuality == Quality.Lossless)
+        {
+            flacStream = await FlacHttpRandomAccessStream.TryCreateAsync(_streamHttp, url).ConfigureAwait(false);
+        }
+
+        var source = flacStream != null
+            ? MediaSource.CreateFromStream(flacStream, "audio/flac")
+            : MediaSource.CreateFromUri(new Uri(url));
         var item = new MediaPlaybackItem(source);
         var properties = item.GetDisplayProperties();
         properties.Type = MediaPlaybackType.Music;
@@ -1548,7 +1609,142 @@ public sealed class PlaybackService : IDisposable
         }
 
         item.ApplyDisplayProperties(properties);
-        return item;
+        return (item, flacStream);
+    }
+
+    private double ApplyPositionDrift(double rawSeconds)
+    {
+        if (!double.IsFinite(rawSeconds))
+        {
+            return 0;
+        }
+
+        double drift;
+        lock (_seekDriftGate)
+        {
+            drift = _positionDriftSeconds;
+        }
+
+        var adjusted = rawSeconds + drift;
+        return _lastKnownDuration > 0
+            ? Math.Clamp(adjusted, 0, _lastKnownDuration)
+            : Math.Max(0, adjusted);
+    }
+
+    private void ResetSeekDrift()
+    {
+        lock (_seekDriftGate)
+        {
+            _seekEpoch += 1;
+            _positionDriftSeconds = 0;
+            _seekTargetSeconds = 0;
+            _seekDetectedFrameSeconds = double.NaN;
+            _seekCompletedReportedSeconds = double.NaN;
+        }
+
+        _sampledRawPos = double.NaN;
+        _lastSampledReturn = double.NaN;
+    }
+
+    private void ArmSeekDriftCalibration(double targetSeconds)
+    {
+        int epoch;
+        lock (_seekDriftGate)
+        {
+            epoch = ++_seekEpoch;
+            _seekTargetSeconds = targetSeconds;
+            _seekDetectedFrameSeconds = double.NaN;
+            _seekCompletedReportedSeconds = double.NaN;
+            _positionDriftSeconds = 0;
+        }
+
+        _sampledRawPos = double.NaN;
+        _lastSampledReturn = double.NaN;
+        _activeFlacStream?.ArmSeekDetection(epoch);
+    }
+
+    private void OnFlacSeekFrameDetected(int epoch, double actualFrameSeconds)
+    {
+        double drift;
+        double reported;
+        double target;
+        lock (_seekDriftGate)
+        {
+            if (epoch != _seekEpoch)
+            {
+                return;
+            }
+
+            _seekDetectedFrameSeconds = actualFrameSeconds;
+            target = _seekTargetSeconds;
+            reported = double.IsFinite(_seekCompletedReportedSeconds)
+                ? _seekCompletedReportedSeconds
+                : target;
+            drift = actualFrameSeconds - reported;
+            _positionDriftSeconds = drift;
+        }
+
+        _sampledRawPos = double.NaN;
+        _lastSampledReturn = double.NaN;
+        var calibrated = ApplyPositionDrift(reported);
+        _lastKnownPosition = calibrated;
+        _lastListenAt = calibrated;
+        Log($"flac seek calibrated target={target:0.00} reported={reported:0.00} actual={actualFrameSeconds:0.00} drift={drift:+0.00;-0.00}");
+        Emit();
+    }
+
+    private void OnSeekCompleted(MediaPlaybackSession sender, object args)
+    {
+        if (!IsCurrentSource())
+        {
+            return;
+        }
+
+        double reported;
+        try
+        {
+            reported = sender.Position.TotalSeconds;
+        }
+        catch
+        {
+            return;
+        }
+
+        if (!double.IsFinite(reported))
+        {
+            return;
+        }
+
+        var updated = false;
+        lock (_seekDriftGate)
+        {
+            _seekCompletedReportedSeconds = reported;
+            if (double.IsFinite(_seekDetectedFrameSeconds))
+            {
+                _positionDriftSeconds = _seekDetectedFrameSeconds - reported;
+                updated = true;
+            }
+        }
+
+        _sampledRawPos = double.NaN;
+        _lastSampledReturn = double.NaN;
+        if (updated)
+        {
+            var calibrated = ApplyPositionDrift(reported);
+            _lastKnownPosition = calibrated;
+            _lastListenAt = calibrated;
+            Emit();
+        }
+    }
+
+    private void DetachActiveFlacStream()
+    {
+        var previous = _activeFlacStream;
+        _activeFlacStream = null;
+        if (previous != null)
+        {
+            previous.SeekFrameDetected -= OnFlacSeekFrameDetected;
+        }
     }
 
     private async Task ApplyItemThumbnailAsync(MediaPlaybackItem item, Track track)

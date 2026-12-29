@@ -134,18 +134,7 @@ public sealed class MusicClient
             cancellationToken: cancellationToken);
     }
 
-    public const string DailyRecommendVersion12 = "12.11.30.300";
-    public const string DailyRecommendVersion15 = "15.0.0.300";
-
-    public static string NormalizeDailyRecommendVersion(string? clientVersion)
-    {
-        return string.Equals(clientVersion?.Trim(), DailyRecommendVersion15, StringComparison.Ordinal)
-            ? DailyRecommendVersion15
-            : DailyRecommendVersion12;
-    }
-
-    public Task<JsonElement> DailyRecommend(
-        string? clientVersion = null, CancellationToken cancellationToken = default)
+    public Task<JsonElement> DailyRecommend(CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(_session?.Token))
         {
@@ -159,7 +148,7 @@ public sealed class MusicClient
 
         var extraHeaders = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["x-client-version"] = NormalizeDailyRecommendVersion(clientVersion),
+            ["x-client-version"] = "12.11.30.300",
         };
         return SendAsync(
             "/music-recommend-service/v1/service/recommend/querydaily",

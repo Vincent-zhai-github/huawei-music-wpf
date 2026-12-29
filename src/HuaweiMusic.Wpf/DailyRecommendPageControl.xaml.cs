@@ -10,8 +10,6 @@ public partial class DailyRecommendPageControl : PageControl
     private IReadOnlyList<Track> _tracks = Array.Empty<Track>();
     private DateTimeOffset? _cachedAt;
     private DateTime _loadedDate;
-    private string _clientVersion = MusicClient.DailyRecommendVersion12;
-    private string? _loadedVersion;
     private bool _loaded;
     private int _requestId;
 
@@ -29,19 +27,12 @@ public partial class DailyRecommendPageControl : PageControl
     protected override void OnAttached()
     {
         Ctx!.BusyChanged += UpdateUi;
-        _clientVersion = MusicClient.NormalizeDailyRecommendVersion(Ctx.Settings.Current.DailyRecommendClientVersion);
-        UpdateUi();
     }
 
     public void Activate()
     {
         UpdateDateBadge();
-        if (Ctx != null)
-        {
-            _clientVersion = MusicClient.NormalizeDailyRecommendVersion(Ctx.Settings.Current.DailyRecommendClientVersion);
-        }
-
-        if (_loaded && _loadedDate == DateTime.Today && _loadedVersion == _clientVersion && _tracks.Count > 0)
+        if (_loaded && _loadedDate == DateTime.Today && _tracks.Count > 0)
         {
             UpdateUi();
             return;
@@ -57,7 +48,6 @@ public partial class DailyRecommendPageControl : PageControl
         _tracks = Array.Empty<Track>();
         _cachedAt = null;
         _loadedDate = default;
-        _loadedVersion = null;
         _loaded = false;
         List!.Reset(_tracks);
         UpdateDateBadge();
@@ -92,8 +82,7 @@ public partial class DailyRecommendPageControl : PageControl
                 }
             }
 
-            var targetVersion = _clientVersion;
-            var result = await Ctx.Music.GetDailyRecommendAsync(refresh, targetVersion).ConfigureAwait(true);
+            var result = await Ctx.Music.GetDailyRecommendAsync(refresh).ConfigureAwait(true);
             if (epoch != _requestId)
             {
                 return;
@@ -110,7 +99,6 @@ public partial class DailyRecommendPageControl : PageControl
             _tracks = _page.Tracks;
             _cachedAt = result.Value.Cached ? result.Value.CachedAt : null;
             _loadedDate = DateTime.Today;
-            _loadedVersion = targetVersion;
             _loaded = true;
             List!.Reset(_tracks);
             UpdateUi();
@@ -142,12 +130,6 @@ public partial class DailyRecommendPageControl : PageControl
         PlayAllButton.Visibility = _loaded && _tracks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PlayAllButton.IsEnabled = !busy;
         RefreshButton.IsEnabled = !busy;
-        var nextVersion = _clientVersion == MusicClient.DailyRecommendVersion12
-            ? MusicClient.DailyRecommendVersion15
-            : MusicClient.DailyRecommendVersion12;
-        VersionToggleButton.Content = $"版本：{_clientVersion}";
-        VersionToggleButton.ToolTip = $"当前推荐版本 {_clientVersion}，点击切换至 {nextVersion}";
-        VersionToggleButton.IsEnabled = !busy;
         List!.EmptyText = busy
             ? "正在读取每日推荐…"
             : _loaded ? "今日暂无推荐歌曲。" : "每日推荐未能读取，请点击刷新重试。";
@@ -168,20 +150,5 @@ public partial class DailyRecommendPageControl : PageControl
     private void OnRefreshClick(object sender, RoutedEventArgs e)
     {
         _ = LoadAsync(true);
-    }
-
-    private void OnVersionToggleClick(object sender, RoutedEventArgs e)
-    {
-        if (Ctx == null)
-        {
-            return;
-        }
-
-        _clientVersion = _clientVersion == MusicClient.DailyRecommendVersion12
-            ? MusicClient.DailyRecommendVersion15
-            : MusicClient.DailyRecommendVersion12;
-        _ = Ctx.Settings.UpdateAsync(settings => settings with { DailyRecommendClientVersion = _clientVersion });
-        UpdateUi();
-        _ = LoadAsync(false);
     }
 }
