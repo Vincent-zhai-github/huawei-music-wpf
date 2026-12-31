@@ -11,6 +11,10 @@
   #define VelopackDir "..\dist\velopack"
 #endif
 
+#ifndef Channel
+  #define Channel "win"
+#endif
+
 [Setup]
 AppId={{0B45969C-3C69-4598-9AD0-A1E24F1A71A9}}
 AppName=华为音乐
@@ -20,13 +24,13 @@ AppPublisher=huawei-music-desktop project
 DefaultDirName={code:GetDefaultInstallDir}
 DisableProgramGroupPage=yes
 DirExistsWarning=no
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible arm64
 PrivilegesRequired=admin
 UsePreviousAppDir=no
 CreateUninstallRegKey=no
 Uninstallable=no
 OutputDir=..\dist
-OutputBaseFilename=HuaweiMusic-win-Setup-{#AppVersion}
+OutputBaseFilename=HuaweiMusic-{#Channel}-Setup-{#AppVersion}
 SetupIconFile=..\src\HuaweiMusic.Wpf\Assets\app.ico
 WizardImageFile=assets\hm_inno_wizard.bmp
 WizardSmallImageFile=assets\hm_inno_small.bmp
@@ -71,7 +75,7 @@ Root: HKCU; Subkey: "Software\HuaweiMusicDesktop\Installer"; ValueType: string; 
 Root: HKLM; Subkey: "SOFTWARE\HuaweiMusicDesktop\Installer"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"; Flags: uninsdeletevalue
 
 [Files]
-Source: "{#VelopackDir}\HuaweiMusic-win-Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+Source: "{#VelopackDir}\HuaweiMusic-{#Channel}-Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Code]
 var
@@ -127,7 +131,7 @@ begin
   if CurStep = ssPostInstall then
   begin
     AppDir := ExpandConstant('{app}');
-    SetupExe := ExpandConstant('{tmp}\HuaweiMusic-win-Setup.exe');
+    SetupExe := ExpandConstant('{tmp}\HuaweiMusic-{#Channel}-Setup.exe');
     Params := '--silent --installto "' + AppDir + '"';
     if (not Exec(SetupExe, Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
     begin

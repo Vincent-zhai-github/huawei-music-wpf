@@ -48,7 +48,7 @@ jobs:
           }
           echo "version=$v" >> $env:GITHUB_OUTPUT
 
-      - name: Pack Velopack + Custom-Dir Setup and upload to GitHub Release
+      - name: Pack Velopack (win-x64) + Custom-Dir Setup and upload to GitHub Release
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -56,20 +56,49 @@ jobs:
           dotnet tool update -g vpk
           .\build\pack-velopack.ps1 `
             -Version "${{ steps.ver.outputs.version }}" `
+            -Runtime "win-x64" `
+            -Channel "win" `
             -DownloadPrevious `
             -BuildCustomDirInstaller `
             -UploadGitHub `
             -PublishRelease
 
-      - name: Attach custom-directory Setup installer and remove default Velopack Setup
+      - name: Pack Velopack (win-arm64) + Custom-Dir Setup
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          .\build\pack-velopack.ps1 `
+            -Version "${{ steps.ver.outputs.version }}" `
+            -Runtime "win-arm64" `
+            -Channel "win-arm64" `
+            -DownloadPrevious `
+            -BuildCustomDirInstaller
+
+      - name: Attach custom-directory Setup installers and win-arm64 assets
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v${{ steps.ver.outputs.version }}"
-          $setup = "dist\HuaweiMusic-win-Setup-${{ steps.ver.outputs.version }}.exe"
-          if (Test-Path $setup) {
-            gh release upload $tag $setup --clobber
+          $ver = "${{ steps.ver.outputs.version }}"
+          $tag = "v$ver"
+          $setupX64 = "dist\HuaweiMusic-win-Setup-$ver.exe"
+          if (Test-Path $setupX64) {
+            gh release upload $tag $setupX64 --clobber
+          }
+          $setupArm64 = "dist\HuaweiMusic-win-arm64-Setup-$ver.exe"
+          if (Test-Path $setupArm64) {
+            gh release upload $tag $setupArm64 --clobber
+          }
+          $armDir = "dist\velopack-win-arm64"
+          $armAssets = @()
+          $armFeed = Join-Path $armDir "releases.win-arm64.json"
+          if (Test-Path $armFeed) {
+            $armAssets += $armFeed
+          }
+          $armAssets += @(Get-ChildItem -Path $armDir -Filter "*-$ver-*.nupkg" | ForEach-Object { $_.FullName })
+          if ($armAssets.Count -gt 0) {
+            gh release upload $tag @armAssets --clobber
           }
           gh release delete-asset $tag "HuaweiMusic-win-Setup.exe" --yes 2>$null
           exit 0

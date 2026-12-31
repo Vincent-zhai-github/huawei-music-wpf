@@ -1,8 +1,9 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$Version = "",
     [string]$Runtime = "win-x64",
-    [string]$OutputDir = "dist\velopack",
+    [string]$Channel = "",
+    [string]$OutputDir = "",
     [string]$RepoUrl = "https://github.com/Vincent-zhai-github/huawei-music-wpf",
     [switch]$DownloadPrevious,
     [switch]$UploadGitHub,
@@ -49,13 +50,21 @@ try {
         throw "vpk executable not found at $vpkPath"
     }
 
+    if ([string]::IsNullOrWhiteSpace($Channel)) {
+        $Channel = if ($Runtime -eq "win-x64") { "win" } else { $Runtime }
+    }
+
+    if ([string]::IsNullOrWhiteSpace($OutputDir)) {
+        $OutputDir = if ($Channel -eq "win") { "dist\velopack" } else { "dist\velopack-$Channel" }
+    }
+
     $publishDir = Join-Path $repoRoot "artifacts\publish-velopack-$Runtime"
     $releaseDir = Join-Path $repoRoot $OutputDir
     New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
 
     if ($DownloadPrevious) {
-        Write-Host "Downloading previous releases from $RepoUrl for delta generation..."
-        $dlArgs = @("download", "github", "--repoUrl", $RepoUrl, "--outputDir", $releaseDir, "--channel", "win")
+        Write-Host "Downloading previous releases ($Channel) from $RepoUrl for delta generation..."
+        $dlArgs = @("download", "github", "--repoUrl", $RepoUrl, "--outputDir", $releaseDir, "--channel", $Channel)
         if (-not [string]::IsNullOrWhiteSpace($GitHubToken)) {
             $dlArgs += @("--token", $GitHubToken)
         }
@@ -75,7 +84,7 @@ try {
         $targetVer = [version]$Version
         $prunedAny = $false
         foreach ($pkg in @(Get-ChildItem -Path $releaseDir -Filter "*.nupkg" -ErrorAction SilentlyContinue)) {
-            if ($pkg.Name -match '-(\d+\.\d+\.\d+)(?:-[^-]+)?\.nupkg$') {
+            if ($pkg.Name -match '-(\d+\.\d+\.\d+)(?:-.+)?\.nupkg$') {
                 $pkgVer = [version]$Matches[1]
                 if ($pkgVer -ge $targetVer) {
                     Write-Host "Removing existing package $($pkg.Name) (>= $Version) so v$Version can be repacked..."
@@ -85,7 +94,7 @@ try {
             }
         }
         if ($prunedAny) {
-            Remove-Item -Force (Join-Path $releaseDir "releases.win.json") -ErrorAction SilentlyContinue
+            Remove-Item -Force (Join-Path $releaseDir "releases.$Channel.json") -ErrorAction SilentlyContinue
             Remove-Item -Force (Join-Path $releaseDir "RELEASES") -ErrorAction SilentlyContinue
         }
     }
@@ -108,7 +117,7 @@ try {
         throw "dotnet publish failed."
     }
 
-    Write-Host "Packing Velopack release v$Version into $releaseDir..."
+    Write-Host "Packing Velopack release v$Version ($Runtime / $Channel) into $releaseDir..."
     & $vpkPath pack `
         --packId "HuaweiMusic" `
         --packTitle "HuaweiMusic" `
@@ -118,7 +127,7 @@ try {
         --icon "src\HuaweiMusic.Wpf\Assets\app.ico" `
         --outputDir $releaseDir `
         --runtime $Runtime `
-        --channel "win"
+        --channel $Channel
     if ($LASTEXITCODE -ne 0) {
         throw "vpk pack failed."
     }
@@ -142,8 +151,8 @@ try {
             throw "Inno Setup (ISCC.exe) was not found. Install Inno Setup 6 or run without -BuildCustomDirInstaller."
         }
 
-        Write-Host "Building custom-directory installer via Inno Setup..."
-        & $iscc.Source "/DAppVersion=$Version" "/DVelopackDir=$releaseDir" "build\installer-velopack.iss"
+        Write-Host "Building custom-directory installer ($Channel) via Inno Setup..."
+        & $iscc.Source "/DAppVersion=$Version" "/DVelopackDir=$releaseDir" "/DChannel=$Channel" "build\installer-velopack.iss"
         if ($LASTEXITCODE -ne 0) {
             throw "ISCC build failed."
         }
@@ -170,13 +179,13 @@ try {
             }
         }
 
-        Write-Host "Uploading Velopack release v$Version to $RepoUrl..."
+        Write-Host "Uploading Velopack release v$Version ($Channel) to $RepoUrl..."
         $uploadArgs = @(
             "upload", "github",
             "--repoUrl", $RepoUrl,
             "--token", $GitHubToken,
             "--outputDir", $releaseDir,
-            "--channel", "win",
+            "--channel", $Channel,
             "--releaseName", "华为音乐 v$Version",
             "--tag", "v$Version"
         )
