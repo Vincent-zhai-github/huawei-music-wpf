@@ -6,6 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using HuaweiMusic.Core;
+using Microsoft.Win32;
 
 namespace HuaweiMusic.Wpf;
 
@@ -22,10 +23,17 @@ public partial class TaskbarPlayerWindow : Window
     private const int WsVisible = 0x10000000;
     private const int WsChild = 0x40000000;
     private const int WsClipSiblings = 0x04000000;
+    private const int WsBorder = 0x00800000;
+    private const int WsCaption = 0x00C00000;
+    private const int WsThickFrame = 0x00040000;
     private const int WsPopup = unchecked((int)0x80000000);
     private const int WsExTopmost = 0x00000008;
-    private const int WsExNoActivate = 0x08000000;
     private const int WsExToolWindow = 0x00000080;
+    private const int WsExWindowEdge = 0x00000100;
+    private const int WsExClientEdge = 0x00000200;
+    private const int WsExAppWindow = 0x00040000;
+    private const int WsExLayered = 0x00080000;
+    private const int WsExNoActivate = 0x08000000;
     private const int SwHide = 0;
     private const int SwShowNoActivate = 4;
     private const uint SwpNoSize = 0x0001;
@@ -53,6 +61,9 @@ public partial class TaskbarPlayerWindow : Window
     private TaskbarPlayerSettings? _appearance;
     private double _cornerRadius = double.NaN;
     private IntPtr _attachedTaskbar;
+    private int _lastRegionWidth;
+    private int _lastRegionHeight;
+    private int _lastRegionRadius;
 
     public TaskbarPlayerWindow()
     {
@@ -65,7 +76,12 @@ public partial class TaskbarPlayerWindow : Window
             _syncTimer.Stop();
             DetachParentSafe();
         };
-        DpiChanged += (_, _) => SyncWithTaskbar();
+        SizeChanged += (_, _) => UpdateRoundedRegion();
+        DpiChanged += (_, _) =>
+        {
+            SyncWithTaskbar();
+            UpdateRoundedRegion(force: true);
+        };
         _syncTimer.Tick += (_, _) => SyncWithTaskbar();
     }
 
@@ -92,9 +108,11 @@ public partial class TaskbarPlayerWindow : Window
         _cornerRadius = cornerRadius;
         ApplyLayout(appearance.CardWidth, appearance.ShowLyrics);
         SyncWithTaskbar();
-        CardRoot.CornerRadius = new CornerRadius(Math.Clamp(cornerRadius, 0, CardHeight / 2));
-        CardRoot.Background = new SolidColorBrush(
-            ColorOf(appearance.BackgroundColor, appearance.BackgroundOpacity));
+        var radius = Math.Clamp(cornerRadius, 0, CardHeight / 2);
+        CardRoot.CornerRadius = new CornerRadius(radius);
+        var bgBrush = new SolidColorBrush(BlendWithTaskbar(appearance.BackgroundColor, appearance.BackgroundOpacity));
+        Background = bgBrush;
+        CardRoot.Background = bgBrush;
         TitleText.Foreground = new SolidColorBrush(ColorOf(appearance.FontColor, 1));
         ArtistText.Foreground = new SolidColorBrush(ColorOf(appearance.FontColor, 0.7));
         LyricText.Foreground = new SolidColorBrush(ColorOf(appearance.FontColor, 0.85));
@@ -102,6 +120,7 @@ public partial class TaskbarPlayerWindow : Window
         PreviousButton.Foreground = icon;
         PlayButton.Foreground = icon;
         NextButton.Foreground = icon;
+        UpdateRoundedRegion(force: true);
     }
 
     private void ApplyLayout(double requestedWidth, bool showLyricsSetting)
@@ -281,7 +300,12 @@ public partial class TaskbarPlayerWindow : Window
 
             if (reattached || needsMove || needsShow || needsTopInParent)
             {
-                var flags = SwpNoSize | SwpNoActivate;
+                var flags = SwpNoActivate;
+                if (!reattached)
+                {
+                    flags |= SwpNoSize;
+                }
+
                 if (!needsMove)
                 {
                     flags |= SwpNoMove;
@@ -297,7 +321,14 @@ public partial class TaskbarPlayerWindow : Window
                     flags |= SwpShowWindow;
                 }
 
-                SetWindowPos(handle, HwndTop, relX, relY, 0, 0, flags);
+                SetWindowPos(handle, HwndTop, relX, relY, cardW, cardH, flags);
+                if (reattached || needsShow)
+                {
+                    UpdateRoundedRegion(force: true);
+                    InvalidateVisual();
+                    InvalidateRect(handle, IntPtr.Zero, true);
+                    UpdateWindow(handle);
+                }
             }
 
             return;
@@ -326,16 +357,65 @@ public partial class TaskbarPlayerWindow : Window
         }
 
         var style = GetWindowLong(handle, GwlStyle);
-        style = (style & ~WsPopup) | WsChild | WsClipSiblings;
+        style = (style & ~(WsPopup | WsCaption | WsThickFrame | WsBorder)) | WsChild | WsClipSiblings;
         SetWindowLong(handle, GwlStyle, style);
 
         var exStyle = GetWindowLong(handle, GwlExStyle);
-        exStyle = (exStyle & ~WsExTopmost) | WsExNoActivate | WsExToolWindow;
+        exStyle = (exStyle & ~(WsExTopmost | WsExLayered | WsExAppWindow | WsExClientEdge | WsExWindowEdge))
+            | WsExNoActivate | WsExToolWindow;
         SetWindowLong(handle, GwlExStyle, exStyle);
 
         SetParent(handle, taskbar);
         _attachedTaskbar = taskbar;
         return true;
+    }
+
+    private void UpdateRoundedRegion(bool force = false)
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero || !GetClientRect(handle, out var client))
+        {
+            return;
+        }
+
+        var width = client.Right - client.Left;
+        var height = client.Bottom - client.Top;
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        var scale = _attachedTaskbar != IntPtr.Zero
+            ? GetScaleForWindow(_attachedTaskbar)
+            : VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var cornerDip = double.IsNaN(_cornerRadius) ? 11.0 : Math.Clamp(_cornerRadius, 0, CardHeight / 2);
+        var radius = (int)Math.Round(cornerDip * scale);
+
+        if (!force && width == _lastRegionWidth && height == _lastRegionHeight && radius == _lastRegionRadius)
+        {
+            return;
+        }
+
+        var region = CreateRoundRectRgn(0, 0, width + 1, height + 1, radius * 2, radius * 2);
+        if (region == IntPtr.Zero)
+        {
+            return;
+        }
+
+        if (SetWindowRgn(handle, region, true) == 0)
+        {
+            DeleteObject(region);
+            return;
+        }
+
+        _lastRegionWidth = width;
+        _lastRegionHeight = height;
+        _lastRegionRadius = radius;
     }
 
     private void PlaceBesideVerticalTaskbar(
@@ -374,6 +454,7 @@ public partial class TaskbarPlayerWindow : Window
             SetWindowPos(
                 handle, HwndTopmost, targetX, targetY, 0, 0,
                 SwpNoSize | SwpNoActivate | SwpShowWindow | SwpFrameChanged);
+            UpdateRoundedRegion(force: true);
         }
     }
 
@@ -492,6 +573,33 @@ public partial class TaskbarPlayerWindow : Window
     {
         var buffer = new StringBuilder(64);
         return GetClassName(hwnd, buffer, buffer.Capacity) > 0 ? buffer.ToString() : string.Empty;
+    }
+
+    private static Color BlendWithTaskbar(string hex, double opacity)
+    {
+        var fg = ColorOf(hex, 1);
+        var alpha = Math.Clamp(opacity, 0, 1);
+        var bg = IsSystemLightTaskbar()
+            ? Color.FromRgb(0xF3, 0xF3, 0xF3)
+            : Color.FromRgb(0x20, 0x20, 0x20);
+        var r = (byte)Math.Round(fg.R * alpha + bg.R * (1 - alpha));
+        var g = (byte)Math.Round(fg.G * alpha + bg.G * (1 - alpha));
+        var b = (byte)Math.Round(fg.B * alpha + bg.B * (1 - alpha));
+        return Color.FromRgb(r, g, b);
+    }
+
+    private static bool IsSystemLightTaskbar()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("SystemUsesLightTheme") is int value && value != 0;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static Color ColorOf(string hex, double opacity)
@@ -659,6 +767,29 @@ public partial class TaskbarPlayerWindow : Window
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetClientRect(IntPtr hwnd, out NativeRect rect);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool InvalidateRect(IntPtr hwnd, IntPtr rect, [MarshalAs(UnmanagedType.Bool)] bool erase);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UpdateWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowRgn(IntPtr hwnd, IntPtr hrgn, [MarshalAs(UnmanagedType.Bool)] bool redraw);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateRoundRectRgn(
+        int left, int top, int right, int bottom, int widthEllipse, int heightEllipse);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeleteObject(IntPtr obj);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
