@@ -13,7 +13,7 @@ public static class QueueStore
     public const int MaxQueueTracks = 10000;
 
     private static readonly Quality[] QualityOrder =
-        { Quality.Standard, Quality.Hq, Quality.Lossless, Quality.Ultra };
+        { Quality.Standard, Quality.Hq, Quality.Lossless, Quality.HiRes, Quality.Ultra };
 
     public static async Task<SavedQueue?> LoadAsync(string directory)
     {
@@ -225,6 +225,10 @@ public static class QueueStore
                 return true;
             case "lossless":
                 quality = Quality.Lossless;
+                return true;
+            case "hiRes":
+            case "hires":
+                quality = Quality.HiRes;
                 return true;
             case "ultra":
                 quality = Quality.Ultra;

@@ -9,6 +9,7 @@ public enum Quality
     Standard,
     Hq,
     Lossless,
+    HiRes,
     Ultra,
 }
 

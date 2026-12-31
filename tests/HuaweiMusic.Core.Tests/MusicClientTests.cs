@@ -516,8 +516,8 @@ public class MusicClientTests
 
         var second = captured[1];
         var secondBody = JsonDocument.Parse(second.Body!).RootElement;
-        Assert.Equal("16", secondBody.GetProperty("rcmScenario").GetString());
-        Assert.Equal("3", secondBody.GetProperty("rcmMode").GetString());
+        Assert.Equal("21", secondBody.GetProperty("rcmScenario").GetString());
+        Assert.False(secondBody.TryGetProperty("rcmMode", out _));
         var secondRef = JsonDocument.Parse(secondBody.GetProperty("refInfo").GetString()!).RootElement;
         Assert.Equal(["s1"], secondRef.GetProperty("play").EnumerateArray().Select(e => e.GetString()).ToArray());
         Assert.Equal(["s2"], secondRef.GetProperty("collect").EnumerateArray().Select(e => e.GetString()).ToArray());

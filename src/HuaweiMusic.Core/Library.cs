@@ -7,7 +7,7 @@ public static class Library
 {
     private const string SongContentType = "1";
 
-    private static readonly HashSet<string> ExposedQualityCodes = new() { "1", "2", "3" };
+    private static readonly HashSet<string> ExposedQualityCodes = new() { "1", "2", "3", "5", "6" };
 
     public sealed record PlaylistTracksResult(Playlist? Playlist, IReadOnlyList<Track> Tracks, int ItemCount);
 
@@ -214,6 +214,7 @@ public static class Library
         }
 
         var qualities = new List<TrackQualityInfo>();
+        var seenQualities = new HashSet<Quality>();
         foreach (var (code, info) in entries)
         {
             if (!ExposedQualityCodes.Contains(code))
@@ -222,7 +223,7 @@ public static class Library
             }
 
             var quality = Qualities.QualityFromCode(code);
-            if (quality == null || info.ValueKind != JsonValueKind.Object)
+            if (quality == null || info.ValueKind != JsonValueKind.Object || !seenQualities.Add(quality.Value))
             {
                 continue;
             }

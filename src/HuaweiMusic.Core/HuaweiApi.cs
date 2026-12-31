@@ -326,6 +326,7 @@ public static class HuaweiApi
             Quality.Standard => "standard",
             Quality.Hq => "hq",
             Quality.Lossless => "lossless",
+            Quality.HiRes => "hiRes",
             _ => "ultra",
         };
     }

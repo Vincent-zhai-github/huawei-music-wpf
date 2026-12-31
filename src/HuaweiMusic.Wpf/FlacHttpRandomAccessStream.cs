@@ -30,6 +30,8 @@ internal sealed class FlacHttpRandomAccessStream : IRandomAccessStream
 
         private readonly object _seekGate = new();
         private int _armedEpoch;
+        private bool _seekObserved;
+        private ulong _seekTargetByteOffset;
         private int _scannedBytes;
 
         public event Action<int, double>? SeekFrameDetected;
@@ -48,6 +50,23 @@ internal sealed class FlacHttpRandomAccessStream : IRandomAccessStream
             lock (_seekGate)
             {
                 _armedEpoch = epoch;
+                _seekObserved = false;
+                _seekTargetByteOffset = 0;
+                _scannedBytes = 0;
+            }
+        }
+
+        public void NotifySeek(ulong targetByteOffset)
+        {
+            lock (_seekGate)
+            {
+                if (_armedEpoch <= 0)
+                {
+                    return;
+                }
+
+                _seekObserved = true;
+                _seekTargetByteOffset = targetByteOffset;
                 _scannedBytes = 0;
             }
         }
@@ -60,13 +79,21 @@ internal sealed class FlacHttpRandomAccessStream : IRandomAccessStream
             }
 
             int epoch;
+            ulong targetOffset;
             lock (_seekGate)
             {
                 epoch = _armedEpoch;
-                if (epoch <= 0)
+                if (epoch <= 0 || !_seekObserved)
                 {
                     return;
                 }
+
+                targetOffset = _seekTargetByteOffset;
+            }
+
+            if (chunkStart < targetOffset || chunkStart - targetOffset > (ulong)MaxSeekScanBytes)
+            {
+                return;
             }
 
             if (FlacParser.TryFindFirstFrame(chunk, Info, out var frameSeconds))
@@ -77,6 +104,7 @@ internal sealed class FlacHttpRandomAccessStream : IRandomAccessStream
                     if (_armedEpoch == epoch)
                     {
                         _armedEpoch = 0;
+                        _seekObserved = false;
                         _scannedBytes = 0;
                         shouldNotify = true;
                     }
@@ -98,6 +126,7 @@ internal sealed class FlacHttpRandomAccessStream : IRandomAccessStream
                     if (_scannedBytes >= MaxSeekScanBytes)
                     {
                         _armedEpoch = 0;
+                        _seekObserved = false;
                     }
                 }
             }
@@ -213,6 +242,11 @@ internal sealed class FlacHttpRandomAccessStream : IRandomAccessStream
 
     public void Seek(ulong position)
     {
+        if (position != _position && position >= (ulong)_state.Info.FirstFrameOffset)
+        {
+            _state.NotifySeek(position);
+        }
+
         _position = position;
     }
 

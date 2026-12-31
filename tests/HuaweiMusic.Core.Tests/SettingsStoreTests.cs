@@ -131,6 +131,20 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task HiResQualityRoundTripsInPlaybackAndDownloadSettings()
+    {
+        var settings = SettingsStore.Defaults with
+        {
+            Quality = Quality.HiRes,
+            Download = new DownloadSettings(@"D:\HiRes", Quality.HiRes),
+        };
+        await SettingsStore.SaveAsync(_directory, settings);
+        var loaded = await SettingsStore.LoadAsync(_directory);
+        Assert.Equal(Quality.HiRes, loaded.Quality);
+        Assert.Equal(Quality.HiRes, loaded.Download.Quality);
+    }
+
+    [Fact]
     public async Task SaveRoundTripsAndWritesLegacyCodes()
     {
         var settings = SettingsStore.Defaults with

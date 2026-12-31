@@ -85,6 +85,7 @@
                             <ComboBoxItem Content="标准（128k）"/>
                             <ComboBoxItem Content="HQ 高品质（320k）"/>
                             <ComboBoxItem Content="SQ 无损"/>
+                            <ComboBoxItem Content="Hi-Res 品质（最高 96kHz/24bit）"/>
                         </ComboBox>
                         <Border Grid.ColumnSpan="2" VerticalAlignment="Bottom" Height="1" Background="{DynamicResource LineBrush}"/>
                     </Grid>
@@ -112,6 +113,7 @@
                             <ComboBoxItem Content="标准（128k）"/>
                             <ComboBoxItem Content="HQ 高品质（320k）"/>
                             <ComboBoxItem Content="SQ 无损"/>
+                            <ComboBoxItem Content="Hi-Res 品质（最高 96kHz/24bit）"/>
                         </ComboBox>
                         <Border Grid.ColumnSpan="2" VerticalAlignment="Bottom" Height="1" Background="{DynamicResource LineBrush}"/>
                     </Grid>

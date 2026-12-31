@@ -403,7 +403,6 @@ public sealed class AppContext
             Interlocked.Increment(ref _favoriteRevision);
             _favoritePreview = null;
             RaiseFavoriteChanged();
-            Notice(result.Value ? $"已收藏「{track.Title}」。" : $"已取消收藏「{track.Title}」。");
         }
         finally
         {

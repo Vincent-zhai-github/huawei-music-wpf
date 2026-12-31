@@ -731,7 +731,10 @@ public sealed class PlaybackService : IDisposable
             return;
         }
 
-        var resumeAt = _lastKnownPosition > 1 ? _lastKnownPosition : (double?)null;
+        var currentPosition = SamplePosition();
+        var resumeAt = double.IsFinite(currentPosition) && currentPosition > 0.2
+            ? currentPosition
+            : (_lastKnownPosition > 0.2 ? _lastKnownPosition : (double?)null);
         MessagePosted?.Invoke($"已选择{Qualities.LabelOf(next)}，正在以当前进度重新取流…");
         await PlayAtAsync(_cursor, resumeAt: resumeAt).ConfigureAwait(false);
     }
@@ -1579,7 +1582,7 @@ public sealed class PlaybackService : IDisposable
         Quality? actualQuality)
     {
         FlacHttpRandomAccessStream? flacStream = null;
-        if (actualQuality == Quality.Lossless)
+        if (actualQuality is Quality.Lossless or Quality.HiRes)
         {
             flacStream = await FlacHttpRandomAccessStream.TryCreateAsync(_streamHttp, url).ConfigureAwait(false);
         }

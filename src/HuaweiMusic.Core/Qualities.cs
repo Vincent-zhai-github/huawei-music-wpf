@@ -2,13 +2,14 @@ namespace HuaweiMusic.Core;
 
 public static class Qualities
 {
-    public static readonly Quality[] Order = [Quality.Standard, Quality.Hq, Quality.Lossless];
+    public static readonly Quality[] Order = [Quality.Standard, Quality.Hq, Quality.Lossless, Quality.HiRes];
 
     private static readonly Dictionary<Quality, string> Codes = new()
     {
         [Quality.Standard] = "1",
         [Quality.Hq] = "2",
         [Quality.Lossless] = "3",
+        [Quality.HiRes] = "5",
         [Quality.Ultra] = "7",
     };
 
@@ -17,6 +18,7 @@ public static class Qualities
         [Quality.Standard] = "标准",
         [Quality.Hq] = "HQ",
         [Quality.Lossless] = "无损",
+        [Quality.HiRes] = "Hi-Res",
         [Quality.Ultra] = "超清",
     };
 
@@ -35,6 +37,11 @@ public static class Qualities
         if (code == null)
         {
             return null;
+        }
+
+        if (code == "6")
+        {
+            return Quality.HiRes;
         }
 
         foreach (var (quality, value) in Codes)
@@ -83,6 +90,7 @@ public static class Qualities
         var start = current switch
         {
             Quality.Ultra => Order.Length - 1,
+            Quality.HiRes => 2,
             Quality.Lossless => 1,
             Quality.Hq => 0,
             _ => -1,

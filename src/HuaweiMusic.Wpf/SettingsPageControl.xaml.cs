@@ -112,6 +112,7 @@ public partial class SettingsPageControl : UserControl
             {
                 Quality.Hq => 1,
                 Quality.Lossless => 2,
+                Quality.HiRes => 3,
                 _ => 0,
             };
             DownloadQualityBox.SelectedIndex = settings.Download.Quality switch
@@ -119,6 +120,7 @@ public partial class SettingsPageControl : UserControl
                 Quality.Standard => 1,
                 Quality.Hq => 2,
                 Quality.Lossless => 3,
+                Quality.HiRes => 4,
                 _ => 0,
             };
             DownloadDirectoryText.Text = string.IsNullOrWhiteSpace(settings.Download.Directory)
@@ -273,9 +275,10 @@ public partial class SettingsPageControl : UserControl
         {
             1 => Quality.Hq,
             2 => Quality.Lossless,
+            3 => Quality.HiRes,
             _ => Quality.Standard,
         };
-        _ = AppServices.Settings.UpdateAsync(s => s with { Quality = quality });
+        _ = AppServices.Playback.ChangeQualityAsync(quality);
     }
 
     private void OnDownloadQualityChanged(object sender, SelectionChangedEventArgs e)
@@ -290,6 +293,7 @@ public partial class SettingsPageControl : UserControl
             1 => (Quality?)Quality.Standard,
             2 => Quality.Hq,
             3 => Quality.Lossless,
+            4 => Quality.HiRes,
             _ => null,
         };
         _ = AppServices.Settings.UpdateAsync(s => s with

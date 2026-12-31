@@ -374,6 +374,10 @@ public static class SettingsStore
             case "ultra":
                 quality = Quality.Lossless;
                 return true;
+            case "hiRes":
+            case "hires":
+                quality = Quality.HiRes;
+                return true;
             default:
                 quality = null;
                 return false;

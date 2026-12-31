@@ -60,6 +60,22 @@ public sealed class LibraryTests
     }
 
     [Fact]
+    public void TrackFromParsesHiResAndDeduplicatesCodesFiveAndSix()
+    {
+        const string ex = """
+        {"completeFileInfos":{"1":{"format":"MP3","fileSize":"4019202","quality":"1"},"3":{"format":"FLAC","fileSize":"28792983","quality":"3"},"5":{"format":"FLAC","fileSize":"54463099","quality":"5"},"6":{"format":"FLAC","fileSize":"54463099","quality":"6"},"7":{"format":"FLAC","quality":"7"},"15":{"format":"MKV","quality":"15"}}}
+        """;
+        var track = Library.TrackFrom(TestJson.Parse(
+            $$"""{"contentID":"31627954","contentName":"晴天(Live)","contentExInfo":{{JsonSerializer.Serialize(ex)}}}"""));
+        Assert.NotNull(track);
+        Assert.NotNull(track.Qualities);
+        Assert.Equal(3, track.Qualities!.Count);
+        Assert.Equal(Quality.Standard, track.Qualities[0].Quality);
+        Assert.Equal(Quality.Lossless, track.Qualities[1].Quality);
+        Assert.Equal((Quality.HiRes, "FLAC", 54463099), (track.Qualities[2].Quality, track.Qualities[2].Format, track.Qualities[2].FileSize));
+    }
+
+    [Fact]
     public void TrackFromAcceptsArrayShapedCompleteFileInfosAndToleratesBrokenPayloads()
     {
         const string ex = """

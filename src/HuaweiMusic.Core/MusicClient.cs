@@ -8,11 +8,12 @@ namespace HuaweiMusic.Core;
 
 public sealed class MusicClient
 {
-    private static readonly Dictionary<string, Quality> QualityNames = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, Quality> QualityNames = new(StringComparer.OrdinalIgnoreCase)
     {
         ["standard"] = Quality.Standard,
         ["hq"] = Quality.Hq,
         ["lossless"] = Quality.Lossless,
+        ["hires"] = Quality.HiRes,
         ["ultra"] = Quality.Ultra,
     };
 
@@ -191,8 +192,7 @@ public sealed class MusicClient
             "/music-recommend-service/v1/service/recommend/privatefm",
             new
             {
-                rcmMode = initial ? null : "3",
-                rcmScenario = initial ? "21" : "16",
+                rcmScenario = "21",
                 refInfo,
             },
             authenticated: true,
